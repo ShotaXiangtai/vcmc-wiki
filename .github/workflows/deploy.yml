@@ -11,6 +11,8 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  # deploy-pages が、この実行でアップロードしたサイトを探すのに使う（無いと「0 件」になって公開に失敗する）
+  actions: read
 
 # 公開が重なったら順番に（途中のものは取り消さない）
 concurrency:
