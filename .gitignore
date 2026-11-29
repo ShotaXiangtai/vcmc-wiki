@@ -20,3 +20,6 @@ Thumbs.db
 Desktop.ini
 .vscode/
 *.log
+
+# wrangler の作業用フォルダ
+.wrangler/

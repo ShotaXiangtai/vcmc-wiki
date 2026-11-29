@@ -22,6 +22,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -39,6 +41,16 @@ jobs:
 
       - name: 記事の一覧（site/pages/index.json）を作る
         run: node scripts/build-index.mjs
+
+      # Cloudflare（Workers の静的アセット＝今の Cloudflare Pages）にも公開する（設定は wrangler.jsonc）。
+      # リポジトリの Secrets に CLOUDFLARE_API_TOKEN が無いあいだは飛ばす
+      - name: Cloudflare に公開
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx --yes wrangler@4.169.0 deploy
+
+      - name: API トークンが無いので Cloudflare への公開を飛ばす
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::warning::リポジトリの Secrets に CLOUDFLARE_API_TOKEN が無いので、Cloudflare への公開を飛ばしました"
 
       - uses: actions/configure-pages@v6
 
