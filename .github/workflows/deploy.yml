@@ -38,12 +38,12 @@ jobs:
       - name: 記事の一覧（site/pages/index.json）を作る
         run: node scripts/build-index.mjs
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
       - name: GitHub Pages に公開
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
