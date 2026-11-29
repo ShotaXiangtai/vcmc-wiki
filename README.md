@@ -3,7 +3,7 @@
 Minecraft サーバー「VoiceMC」のプレイヤー向け攻略・ルール集 Wiki です。見た目は Wikipedia（Vector の旧デザイン）風です。
 
 - 公開先：<https://wiki.vcmc.jp/>
-- サイトは **GitHub Pages**（ビルド不要の HTML / CSS / JavaScript）。サーバーや秘密の設定は不要です
+- サイトは **Cloudflare**（Workers の静的アセット＝今の Cloudflare Pages。ビルド不要の HTML / CSS / JavaScript）で公開します。公開に使う API トークンのほかに、サーバーや秘密の設定は不要です
 - **GitHub アカウントがあれば、だれでも編集を提案できます**。Wiki の編集画面で書いてプレビューし、本文をコピーして GitHub の編集画面に貼り付け、投稿者自身のアカウントでプルリクエスト（PR）を作ります
 - **管理者が PR を確認してマージすると公開**されます
 
@@ -16,7 +16,7 @@ Minecraft サーバー「VoiceMC」のプレイヤー向け攻略・ルール集
 ## 目次
 
 0. [フォルダの中身](#0-フォルダの中身)
-1. [リポジトリと GitHub Pages の設定](#1-リポジトリと-github-pages-の設定)
+1. [リポジトリと公開（Cloudflare）の設定](#1-リポジトリと公開cloudflareの設定)
 2. [設定ファイル（config.js）](#2-設定ファイルconfigjs)
 3. [ローカルで確認する](#3-ローカルで確認する)
 4. [投稿の流れ（投稿する人向け）](#4-投稿の流れ投稿する人向け)
@@ -30,7 +30,7 @@ Minecraft サーバー「VoiceMC」のプレイヤー向け攻略・ルール集
 ## 0. フォルダの中身
 
 ```
-site/                        GitHub Pages で公開するもの
+site/                        Cloudflare で公開するもの
   index.html                 閲覧（?p=ページ名 / ?special=all / ?special=random / ?search=語）
   edit.html                  編集・プレビュー・投稿の手順
   404.html                   見つからない URL のページ（404 を 3 回クリック・↑↑↓↓←→←→BA・#games で、かくしミニゲームが開く）
@@ -64,7 +64,9 @@ LICENSE                      プログラムのライセンス（MIT）
 
 ---
 
-## 1. リポジトリと GitHub Pages の設定
+## 1. リポジトリと公開（Cloudflare）の設定
+
+サイトは Cloudflare の Worker「vcmc-wiki」に、`site/` を静的アセットとして公開しています（設定は `wrangler.jsonc`）。main に push（PR のマージを含む）すると、Actions の「Deploy」が記事を検証し、記事の一覧（`site/pages/index.json`・`search.json`）を作ってから `wrangler deploy` で公開します（1 分ほど）。
 
 公開時に [GitHub CLI](https://cli.github.com/)（`gh`）で次の設定をしてあります。作り直すときや、別のリポジトリに移すときの参考にしてください。
 
@@ -72,33 +74,36 @@ LICENSE                      プログラムのライセンス（MIT）
 gh repo create vcmc-wiki --public --source . --push
 ```
 ```bash
-gh api -X POST repos/ShotaXiangtai/vcmc-wiki/pages -f build_type=workflow
-```
-```bash
-gh api -X PUT repos/ShotaXiangtai/vcmc-wiki/pages -f cname=wiki.vcmc.jp -F https_enforced=true
-```
-```bash
 gh repo edit ShotaXiangtai/vcmc-wiki --delete-branch-on-merge --enable-wiki=false --enable-projects=false --homepage https://wiki.vcmc.jp/
 ```
 ```bash
 gh api -X PUT repos/ShotaXiangtai/vcmc-wiki/actions/permissions/fork-pr-contributor-approval -f approval_policy=first_time_contributors
 ```
+
+Cloudflare の API トークン（ダッシュボードの My Profile → API Tokens で、テンプレート「Edit Cloudflare Workers」から作る。ゾーンは vcmc.jp）を、リポジトリの Secrets に登録します（聞かれたらトークンを貼り付ける）。
+
+```bash
+gh secret set CLOUDFLARE_API_TOKEN -R ShotaXiangtai/vcmc-wiki
+```
 ```bash
 gh workflow run deploy.yml -R ShotaXiangtai/vcmc-wiki
 ```
 
-| 設定 | 内容 | 画面での場所 |
+| 設定 | 内容 | 場所 |
 | --- | --- | --- |
-| 公開 | Pages の Source を「GitHub Actions」にする | Settings → Pages → Build and deployment |
-| 独自ドメイン | `wiki.vcmc.jp`（DNS は `wiki` → `shotaxiangtai.github.io` の CNAME）。HTTPS を強制 | Settings → Pages → Custom domain / Enforce HTTPS |
+| 公開 | `site/` を Worker「vcmc-wiki」の静的アセットとして公開。無い URL は `404.html` を 404 で返す。`/edit.html` のような `.html` 付きの URL は `/edit` に転送する（どちらでも開ける） | `wrangler.jsonc` |
+| 独自ドメイン | `wiki.vcmc.jp`。DNS レコードと証明書は Cloudflare が自動で作り、更新する（同じ名前の DNS レコードを手で作ると、独自ドメインを付けられない） | `wrangler.jsonc` の `routes` |
+| API トークン | Actions から公開するためのトークン | Settings → Secrets and variables → Actions の `CLOUDFLARE_API_TOKEN` |
 | マージしたブランチを自動で消す | Automatically delete head branches | Settings → General → Pull Requests |
 | 初めての投稿者の Actions | 初めて投稿する人の PR は、検証（Actions）を動かす前に管理者の承認が必要 | Settings → Actions → General → Approval for running fork pull request workflows |
 
-![Pages の Source を GitHub Actions にする](docs/images/02-pages-source.png)
+手元から公開するとき（`npx wrangler@4 login` でログイン済みなら）：
 
-main に push（PR のマージを含む）すると、Actions の「Deploy」が動いて数分で公開されます。
+```bash
+node scripts/build-index.mjs && npx wrangler@4 deploy
+```
 
-GitHub Actions で公開しているので、独自ドメインは `CNAME` ファイルではなく Pages の設定で管理しています。以前の `https://shotaxiangtai.github.io/vcmc-wiki/` は、自動で `https://wiki.vcmc.jp/` に転送されます。
+2026年11月29日に GitHub Pages から Cloudflare に移しました。
 
 ---
 
@@ -205,7 +210,7 @@ Wiki の「[投稿のしかた](https://wiki.vcmc.jp/?p=投稿のしかた)」�
 
    ![Merge pull request](docs/images/12-pr-merge.png)
 
-6. 数分で自動的に公開されます（GitHub Pages のキャッシュのため、反映まで最大 10 分ほどかかることがあります）
+6. 1 分ほどで自動的に公開されます
 
 - **少し直してから公開したい**：fork からの PR は、ふつう「Allow edits by maintainers」が有効なので、「Files changed」でファイルの「…」→「Edit file」から直接直せます
 - **公開しない**：理由をコメントしてから「**Close pull request**」

@@ -43,7 +43,7 @@ const server = createServer(async (req, res) => {
       info = await stat(file).catch(() => null);
     }
     if (!info || !info.isFile()) {
-      // GitHub Pages と同じく、見つからないときは site/404.html を 404 で返す
+      // 公開先（Cloudflare、wrangler.jsonc の not_found_handling）と同じく、見つからないときは site/404.html を 404 で返す
       const notFound = await readFile(join(siteDir, '404.html')).catch(() => null);
       if (notFound) {
         res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).end(notFound);

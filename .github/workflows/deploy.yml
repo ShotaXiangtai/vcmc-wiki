@@ -1,4 +1,6 @@
-# main に push（プルリクのマージを含む）されたら、記事の一覧を作って GitHub Pages に公開する
+# main に push（プルリクのマージを含む）されたら、記事を検証し、記事の一覧を作って
+# Cloudflare（Workers の静的アセット＝今の Cloudflare Pages）に公開する。
+# 公開の設定は wrangler.jsonc（独自ドメイン wiki.vcmc.jp も）。API トークンはリポジトリの Secrets の CLOUDFLARE_API_TOKEN
 name: Deploy
 
 on:
@@ -9,24 +11,15 @@ on:
 # GITHUB_TOKEN の権限は必要最小限
 permissions:
   contents: read
-  pages: write
-  id-token: write
-  # deploy-pages が、この実行でアップロードしたサイトを探すのに使う（無いと「0 件」になって公開に失敗する）
-  actions: read
 
 # 公開が重なったら順番に（途中のものは取り消さない）
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -42,22 +35,7 @@ jobs:
       - name: 記事の一覧（site/pages/index.json）を作る
         run: node scripts/build-index.mjs
 
-      # Cloudflare（Workers の静的アセット＝今の Cloudflare Pages）にも公開する（設定は wrangler.jsonc）。
-      # リポジトリの Secrets に CLOUDFLARE_API_TOKEN が無いあいだは飛ばす
       - name: Cloudflare に公開
-        if: env.CLOUDFLARE_API_TOKEN != ''
         run: npx --yes wrangler@4.169.0 deploy
-
-      - name: API トークンが無いので Cloudflare への公開を飛ばす
-        if: env.CLOUDFLARE_API_TOKEN == ''
-        run: echo "::warning::リポジトリの Secrets に CLOUDFLARE_API_TOKEN が無いので、Cloudflare への公開を飛ばしました"
-
-      - uses: actions/configure-pages@v6
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
-      - name: GitHub Pages に公開
-        id: deployment
-        uses: actions/deploy-pages@v5
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

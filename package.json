@@ -2,7 +2,7 @@
   "name": "vcmc-wiki",
   "version": "1.0.0",
   "private": true,
-  "description": "VoiceMC Wiki（GitHub Pages で公開する、だれでも編集を提案できる Wiki）",
+  "description": "VoiceMC Wiki（Cloudflare で公開する、だれでも編集を提案できる Wiki）",
   "type": "module",
   "scripts": {
     "build:index": "node scripts/build-index.mjs",

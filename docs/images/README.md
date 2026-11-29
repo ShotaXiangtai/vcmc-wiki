@@ -4,7 +4,6 @@ README.md から次の名前で参照しています。撮ったらこの名前�
 
 | ファイル名 | 撮る画面 |
 | --- | --- |
-| `02-pages-source.png` | Settings → Pages の「Source: GitHub Actions」 |
 | `10-pr-list.png` | Pull requests の一覧 |
 | `11-pr-files.png` | プルリクの「Files changed」タブ |
 | `12-pr-merge.png` | 「Merge pull request」ボタン |
