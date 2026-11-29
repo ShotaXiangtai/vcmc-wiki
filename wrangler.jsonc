@@ -6,6 +6,11 @@
   // Cloudflare のアカウント（公開されても困らない番号）
   "account_id": "80d3e52b6dc7cc3455e45800d07edefd",
   "compatibility_date": "2026-11-01",
+  // 独自ドメイン。DNS レコードと証明書は Cloudflare が自動で作り、更新する
+  "routes": [{ "pattern": "wiki.vcmc.jp", "custom_domain": true }],
+  // *.workers.dev とプレビュー用の URL では公開しない（同じ中身が別の URL に出ないように）
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     // 公開するのは site/ の中だけ
     "directory": "./site",
