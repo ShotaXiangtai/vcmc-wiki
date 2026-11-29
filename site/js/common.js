@@ -708,7 +708,7 @@
     var panel = h('div', { id: 'mw-panel' },
       h('div', { id: 'p-logo', role: 'banner' },
         h('a', { class: 'mw-wiki-logo', href: './', title: 'メインページに移動する' },
-          h('img', { src: 'img/logo.png', alt: '', width: 88, height: 88 }),
+          h('img', { src: 'img/logo.avif', alt: '', width: 88, height: 88 }),
           h('span', { class: 'logo-name' }, cfg.siteName),
           cfg.siteTagline ? h('span', { class: 'logo-tagline' }, cfg.siteTagline) : null)),
       portal('p-navigation', null, [
@@ -745,7 +745,7 @@
 
     var mobileHeader = h('div', { id: 'mw-mobile-header' },
       menuButton,
-      h('a', { href: './', class: 'mobile-site-name' }, h('img', { src: 'img/logo.png', alt: '', width: 30, height: 30 }), cfg.siteName));
+      h('a', { href: './', class: 'mobile-site-name' }, h('img', { src: 'img/logo.avif', alt: '', width: 30, height: 30 }), cfg.siteName));
 
     var footer = h('footer', { id: 'footer', role: 'contentinfo' },
       h('ul', { id: 'footer-info' },
