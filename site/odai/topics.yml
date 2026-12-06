@@ -1,0 +1,157 @@
+# VoiceMC のお題（vcmc-odai が /odai で出します）
+# GitHub の vcmc-wiki の site/odai/topics.yml を書き換えると、サーバーに届きます（6 時間ごと、または /odai reload）。
+# お題は ja（日本語）が必須で、en・zh_cn・zh_tw・zh_hk は無ければ日本語で出します。1 つのお題は 100 文字まで。
+# 12 文字くらいまでの短いお題は、画面の真ん中に大きく出ます。
+genres:
+  game:
+    name: { ja: "ゲーム", en: "Games", zh_cn: "游戏", zh_tw: "遊戲", zh_hk: "遊戲" }
+    aliases: ["game", "games", "げーむ"]
+    topics:
+      - { ja: "昔好きだったゲームは？", en: "What game did you love when you were younger?", zh_cn: "你以前喜欢的游戏是什么？", zh_tw: "你以前喜歡的遊戲是什麼？", zh_hk: "你以前喜歡的遊戲是甚麼？" }
+      - { ja: "あなたが最初に遊んだゲームは？", en: "What was the first game you ever played?", zh_cn: "你玩的第一款游戏是什么？", zh_tw: "你玩的第一款遊戲是什麼？", zh_hk: "你玩的第一款遊戲是甚麼？" }
+      - { ja: "一番長く遊んだゲームは？", en: "What game have you played the longest?", zh_cn: "你玩得最久的游戏是什么？", zh_tw: "你玩得最久的遊戲是什麼？", zh_hk: "你玩得最久的遊戲是甚麼？" }
+      - { ja: "もう一度初めから遊びたいゲームは？", en: "Which game would you like to play again from the start?", zh_cn: "你想从头再玩一次的游戏是？", zh_tw: "你想從頭再玩一次的遊戲是？", zh_hk: "你想從頭再玩一次的遊戲是？" }
+      - { ja: "好きなゲームのキャラクターは？", en: "Who is your favorite game character?", zh_cn: "你喜欢的游戏角色是谁？", zh_tw: "你喜歡的遊戲角色是誰？", zh_hk: "你喜歡的遊戲角色是誰？" }
+      - { ja: "好きなゲーム音楽は？", en: "What is your favorite game music?", zh_cn: "你喜欢的游戏音乐是？", zh_tw: "你喜歡的遊戲音樂是？", zh_hk: "你喜歡的遊戲音樂是？" }
+      - { ja: "一番難しかったゲームは？", en: "What was the hardest game you have played?", zh_cn: "你玩过最难的游戏是？", zh_tw: "你玩過最難的遊戲是？", zh_hk: "你玩過最難的遊戲是？" }
+      - { ja: "友だちとよく遊んだゲームは？", en: "What game did you often play with friends?", zh_cn: "你常和朋友一起玩的游戏是？", zh_tw: "你常和朋友一起玩的遊戲是？", zh_hk: "你常和朋友一起玩的遊戲是？" }
+      - { ja: "最近ハマっているゲームは？", en: "What game are you into lately?", zh_cn: "你最近沉迷的游戏是？", zh_tw: "你最近沉迷的遊戲是？", zh_hk: "你最近沉迷的遊戲是？" }
+      - { ja: "ゲームの中で住みたい世界は？", en: "Which game world would you like to live in?", zh_cn: "你想住在哪个游戏世界里？", zh_tw: "你想住在哪個遊戲世界裡？", zh_hk: "你想住在哪個遊戲世界裏？" }
+      - { ja: "初めて買ってもらったゲーム機は？", en: "What was your first game console?", zh_cn: "你的第一台游戏机是？", zh_tw: "你的第一台遊戲機是？", zh_hk: "你的第一台遊戲機是？" }
+      - { ja: "徹夜で遊んだことのあるゲームは？", en: "Have you ever played a game all night?", zh_cn: "你有没有熬夜玩过的游戏？", zh_tw: "你有沒有熬夜玩過的遊戲？", zh_hk: "你有沒有通宵玩過的遊戲？" }
+      - { ja: "人におすすめしたいゲームは？", en: "What game would you recommend to others?", zh_cn: "你想推荐给别人的游戏是？", zh_tw: "你想推薦給別人的遊戲是？", zh_hk: "你想推薦給別人的遊戲是？" }
+      - { ja: "苦手なゲームのジャンルは？", en: "What game genre are you not good at?", zh_cn: "你不擅长的游戏类型是？", zh_tw: "你不擅長的遊戲類型是？", zh_hk: "你不擅長的遊戲類型是？" }
+      - { ja: "ゲームで一番うれしかった瞬間は？", en: "What was your happiest moment in a game?", zh_cn: "游戏中让你最开心的瞬间是？", zh_tw: "遊戲中讓你最開心的瞬間是？", zh_hk: "遊戲中讓你最開心的瞬間是？" }
+  minecraft:
+    name: { ja: "マイクラ", en: "Minecraft", zh_cn: "我的世界", zh_tw: "Minecraft", zh_hk: "Minecraft" }
+    aliases: ["minecraft", "mc", "まいくら"]
+    topics:
+      - { ja: "マイクラを始めたきっかけは？", en: "How did you start playing Minecraft?", zh_cn: "你是怎么开始玩我的世界的？", zh_tw: "你是怎麼開始玩 Minecraft 的？", zh_hk: "你是怎樣開始玩 Minecraft 的？" }
+      - { ja: "マイクラで一番好きなブロックは？", en: "What is your favorite block?", zh_cn: "你最喜欢的方块是？", zh_tw: "你最喜歡的方塊是？", zh_hk: "你最喜歡的方塊是？" }
+      - { ja: "好きな Mob は？ 苦手な Mob は？", en: "Your favorite mob? Your least favorite?", zh_cn: "喜欢的生物？讨厌的生物？", zh_tw: "喜歡的生物？討厭的生物？", zh_hk: "喜歡的生物？討厭的生物？" }
+      - { ja: "初めての夜はどうやって過ごした？", en: "How did you survive your first night?", zh_cn: "你的第一个夜晚是怎么度过的？", zh_tw: "你的第一個夜晚是怎麼度過的？", zh_hk: "你的第一個夜晚是怎樣度過的？" }
+      - { ja: "今までで一番大きな建築は？", en: "What is the biggest thing you have built?", zh_cn: "你建过最大的建筑是？", zh_tw: "你蓋過最大的建築是？", zh_hk: "你建造過最大的建築是？" }
+      - { ja: "好きなバイオームは？", en: "What is your favorite biome?", zh_cn: "你喜欢的生物群系是？", zh_tw: "你喜歡的生態域是？", zh_hk: "你喜歡的生態域是？" }
+      - { ja: "ダイヤを初めて見つけたときのこと", en: "The first time you found diamonds", zh_cn: "说说你第一次找到钻石的时候", zh_tw: "說說你第一次找到鑽石的時候", zh_hk: "說說你第一次找到鑽石的時候" }
+      - { ja: "エンダードラゴンは倒したことある？", en: "Have you defeated the Ender Dragon?", zh_cn: "你打败过末影龙吗？", zh_tw: "你打敗過終界龍嗎？", zh_hk: "你打敗過終界龍嗎？" }
+      - { ja: "マイクラでやってみたいことは？", en: "What do you want to try in Minecraft?", zh_cn: "你想在我的世界里尝试什么？", zh_tw: "你想在 Minecraft 裡嘗試什麼？", zh_hk: "你想在 Minecraft 裏嘗試甚麼？" }
+      - { ja: "建築派？ 冒険派？ 装置派？", en: "Builder, explorer or redstone engineer?", zh_cn: "建筑派？冒险派？红石派？", zh_tw: "建築派？冒險派？紅石派？", zh_hk: "建築派？冒險派？紅石派？" }
+      - { ja: "一番悲しかったマイクラの事故は？", en: "What was your saddest Minecraft accident?", zh_cn: "你在我的世界里最伤心的意外是？", zh_tw: "你在 Minecraft 裡最傷心的意外是？", zh_hk: "你在 Minecraft 裏最傷心的意外是？" }
+      - { ja: "好きなアップデートは？", en: "What is your favorite update?", zh_cn: "你喜欢的更新是？", zh_tw: "你喜歡的更新是？", zh_hk: "你喜歡的更新是？" }
+      - { ja: "マイクラに足してほしいものは？", en: "What would you like added to Minecraft?", zh_cn: "你希望我的世界加入什么？", zh_tw: "你希望 Minecraft 加入什麼？", zh_hk: "你希望 Minecraft 加入甚麼？" }
+      - { ja: "よく使う Mod やリソースパックは？", en: "What mods or resource packs do you use?", zh_cn: "你常用的模组或资源包是？", zh_tw: "你常用的模組或資源包是？", zh_hk: "你常用的模組或資源包是？" }
+      - { ja: "村人との取引で好きなものは？", en: "What is your favorite villager trade?", zh_cn: "你喜欢和村民交易什么？", zh_tw: "你喜歡和村民交易什麼？", zh_hk: "你喜歡和村民交易甚麼？" }
+  memory:
+    name: { ja: "思い出", en: "Memories", zh_cn: "回忆", zh_tw: "回憶", zh_hk: "回憶" }
+    aliases: ["memory", "memories", "おもいで"]
+    topics:
+      - { ja: "子どものころの夢は？", en: "What was your childhood dream?", zh_cn: "你小时候的梦想是？", zh_tw: "你小時候的夢想是？", zh_hk: "你小時候的夢想是？" }
+      - { ja: "小学生のころハマっていたことは？", en: "What were you into in elementary school?", zh_cn: "你小学时沉迷的事是？", zh_tw: "你小學時沉迷的事是？", zh_hk: "你小學時沉迷的事是？" }
+      - { ja: "一番思い出に残っている旅行は？", en: "What is your most memorable trip?", zh_cn: "你印象最深的旅行是？", zh_tw: "你印象最深的旅行是？", zh_hk: "你印象最深的旅行是？" }
+      - { ja: "初めて買ったマンガは？", en: "What was the first manga you bought?", zh_cn: "你买的第一本漫画是？", zh_tw: "你買的第一本漫畫是？", zh_hk: "你買的第一本漫畫是？" }
+      - { ja: "子どものころ好きだったテレビ番組は？", en: "What TV show did you love as a kid?", zh_cn: "你小时候喜欢的电视节目是？", zh_tw: "你小時候喜歡的電視節目是？", zh_hk: "你小時候喜歡的電視節目是？" }
+      - { ja: "学校の給食で好きだったものは？", en: "What was your favorite school lunch?", zh_cn: "你喜欢的学校午餐是？", zh_tw: "你喜歡的學校午餐是？", zh_hk: "你喜歡的學校午餐是？" }
+      - { ja: "昔集めていたものは？", en: "What did you use to collect?", zh_cn: "你以前收集过什么？", zh_tw: "你以前收集過什麼？", zh_hk: "你以前收集過甚麼？" }
+      - { ja: "子どものころ怖かったものは？", en: "What scared you as a child?", zh_cn: "你小时候害怕什么？", zh_tw: "你小時候害怕什麼？", zh_hk: "你小時候害怕甚麼？" }
+      - { ja: "今でも覚えている先生の言葉は？", en: "What words from a teacher do you still remember?", zh_cn: "你至今还记得的老师的话是？", zh_tw: "你至今還記得的老師的話是？", zh_hk: "你至今還記得的老師的話是？" }
+      - { ja: "夏休みの思い出は？", en: "A summer vacation memory?", zh_cn: "说说暑假的回忆", zh_tw: "說說暑假的回憶", zh_hk: "說說暑假的回憶" }
+      - { ja: "初めて自分のお金で買ったものは？", en: "What was the first thing you bought with your own money?", zh_cn: "你第一次用自己的钱买的东西是？", zh_tw: "你第一次用自己的錢買的東西是？", zh_hk: "你第一次用自己的錢買的東西是？" }
+      - { ja: "好きだった遊具や外遊びは？", en: "What playground game did you love?", zh_cn: "你喜欢的游乐设施或户外游戏是？", zh_tw: "你喜歡的遊樂設施或戶外遊戲是？", zh_hk: "你喜歡的遊樂設施或戶外遊戲是？" }
+      - { ja: "昔の自分に一言言うなら？", en: "What would you say to your past self?", zh_cn: "你想对过去的自己说什么？", zh_tw: "你想對過去的自己說什麼？", zh_hk: "你想對過去的自己說甚麼？" }
+      - { ja: "一番笑った思い出は？", en: "What memory made you laugh the most?", zh_cn: "让你笑得最厉害的回忆是？", zh_tw: "讓你笑得最厲害的回憶是？", zh_hk: "讓你笑得最厲害的回憶是？" }
+      - { ja: "卒業式の思い出は？", en: "A memory from your graduation?", zh_cn: "说说毕业典礼的回忆", zh_tw: "說說畢業典禮的回憶", zh_hk: "說說畢業典禮的回憶" }
+  food:
+    name: { ja: "食べ物", en: "Food", zh_cn: "美食", zh_tw: "食物", zh_hk: "食物" }
+    aliases: ["food", "たべもの"]
+    topics:
+      - { ja: "好きな食べ物は？", en: "What is your favorite food?", zh_cn: "你喜欢的食物是？", zh_tw: "你喜歡的食物是？", zh_hk: "你喜歡的食物是？" }
+      - { ja: "苦手な食べ物は？", en: "What food do you dislike?", zh_cn: "你不喜欢的食物是？", zh_tw: "你不喜歡的食物是？", zh_hk: "你不喜歡的食物是？" }
+      - { ja: "最後の晩ごはんに食べたいものは？", en: "What would you eat for your last dinner?", zh_cn: "最后的晚餐你想吃什么？", zh_tw: "最後的晚餐你想吃什麼？", zh_hk: "最後的晚餐你想吃甚麼？" }
+      - { ja: "好きなおにぎりの具は？", en: "Your favorite rice ball filling?", zh_cn: "你喜欢的饭团馅料是？", zh_tw: "你喜歡的飯糰餡料是？", zh_hk: "你喜歡的飯糰餡料是？" }
+      - { ja: "カップ麺は何味派？", en: "What flavor of cup noodles do you like?", zh_cn: "你喜欢什么口味的杯面？", zh_tw: "你喜歡什麼口味的杯麵？", zh_hk: "你喜歡甚麼口味的杯麵？" }
+      - { ja: "好きなお菓子は？", en: "What is your favorite snack?", zh_cn: "你喜欢的零食是？", zh_tw: "你喜歡的零食是？", zh_hk: "你喜歡的零食是？" }
+      - { ja: "目玉焼きに何をかける？", en: "What do you put on a fried egg?", zh_cn: "你在煎蛋上加什么？", zh_tw: "你在荷包蛋上加什麼？", zh_hk: "你在煎蛋上加甚麼？" }
+      - { ja: "好きなお寿司のネタは？", en: "Your favorite sushi?", zh_cn: "你喜欢的寿司是？", zh_tw: "你喜歡的壽司是？", zh_hk: "你喜歡的壽司是？" }
+      - { ja: "自分で作れる得意料理は？", en: "What dish are you good at cooking?", zh_cn: "你拿手的料理是？", zh_tw: "你拿手的料理是？", zh_hk: "你拿手的料理是？" }
+      - { ja: "好きな飲み物は？", en: "What is your favorite drink?", zh_cn: "你喜欢的饮料是？", zh_tw: "你喜歡的飲料是？", zh_hk: "你喜歡的飲料是？" }
+      - { ja: "朝ごはんはパン派？ ごはん派？", en: "Bread or rice for breakfast?", zh_cn: "早餐吃面包还是米饭？", zh_tw: "早餐吃麵包還是米飯？", zh_hk: "早餐吃麵包還是米飯？" }
+      - { ja: "好きなアイスは？", en: "What is your favorite ice cream?", zh_cn: "你喜欢的冰淇淋是？", zh_tw: "你喜歡的冰淇淋是？", zh_hk: "你喜歡的雪糕是？" }
+      - { ja: "一度食べてみたいものは？", en: "What food would you like to try once?", zh_cn: "你想尝一次的食物是？", zh_tw: "你想嚐一次的食物是？", zh_hk: "你想嚐一次的食物是？" }
+      - { ja: "地元のおすすめグルメは？", en: "What food from your hometown do you recommend?", zh_cn: "你推荐的家乡美食是？", zh_tw: "你推薦的家鄉美食是？", zh_hk: "你推薦的家鄉美食是？" }
+      - { ja: "コンビニでよく買うものは？", en: "What do you often buy at the convenience store?", zh_cn: "你常在便利店买什么？", zh_tw: "你常在便利商店買什麼？", zh_hk: "你常在便利店買甚麼？" }
+  favorite:
+    name: { ja: "好きなもの", en: "Favorites", zh_cn: "喜欢的东西", zh_tw: "喜歡的東西", zh_hk: "喜歡的東西" }
+    aliases: ["favorite", "favorites", "すき"]
+    topics:
+      - { ja: "好きな季節とその理由は？", en: "Your favorite season, and why?", zh_cn: "你喜欢的季节和理由是？", zh_tw: "你喜歡的季節和理由是？", zh_hk: "你喜歡的季節和理由是？" }
+      - { ja: "好きな動物は？", en: "What is your favorite animal?", zh_cn: "你喜欢的动物是？", zh_tw: "你喜歡的動物是？", zh_hk: "你喜歡的動物是？" }
+      - { ja: "好きな色は？", en: "What is your favorite color?", zh_cn: "你喜欢的颜色是？", zh_tw: "你喜歡的顏色是？", zh_hk: "你喜歡的顏色是？" }
+      - { ja: "最近ハマっているものは？", en: "What are you into lately?", zh_cn: "你最近沉迷什么？", zh_tw: "你最近沉迷什麼？", zh_hk: "你最近沉迷甚麼？" }
+      - { ja: "好きな曲やアーティストは？", en: "Your favorite song or artist?", zh_cn: "你喜欢的歌曲或歌手是？", zh_tw: "你喜歡的歌曲或歌手是？", zh_hk: "你喜歡的歌曲或歌手是？" }
+      - { ja: "好きなマンガやアニメは？", en: "Your favorite manga or anime?", zh_cn: "你喜欢的漫画或动画是？", zh_tw: "你喜歡的漫畫或動畫是？", zh_hk: "你喜歡的漫畫或動畫是？" }
+      - { ja: "好きな映画は？", en: "What is your favorite movie?", zh_cn: "你喜欢的电影是？", zh_tw: "你喜歡的電影是？", zh_hk: "你喜歡的電影是？" }
+      - { ja: "好きな言葉は？", en: "What is your favorite word?", zh_cn: "你喜欢的词语是？", zh_tw: "你喜歡的詞語是？", zh_hk: "你喜歡的詞語是？" }
+      - { ja: "休みの日の過ごし方は？", en: "How do you spend your days off?", zh_cn: "你休息日怎么过？", zh_tw: "你休假時怎麼過？", zh_hk: "你假日怎樣過？" }
+      - { ja: "好きな天気は？", en: "What is your favorite weather?", zh_cn: "你喜欢的天气是？", zh_tw: "你喜歡的天氣是？", zh_hk: "你喜歡的天氣是？" }
+      - { ja: "好きな場所は？", en: "What is your favorite place?", zh_cn: "你喜欢的地方是？", zh_tw: "你喜歡的地方是？", zh_hk: "你喜歡的地方是？" }
+      - { ja: "集めているものはある？", en: "Do you collect anything?", zh_cn: "你有在收集什么吗？", zh_tw: "你有在收集什麼嗎？", zh_hk: "你有在收集甚麼嗎？" }
+      - { ja: "好きな YouTuber や配信者は？", en: "Your favorite YouTuber or streamer?", zh_cn: "你喜欢的视频作者或主播是？", zh_tw: "你喜歡的 YouTuber 或實況主是？", zh_hk: "你喜歡的 YouTuber 或主播是？" }
+      - { ja: "好きな数字は？", en: "What is your favorite number?", zh_cn: "你喜欢的数字是？", zh_tw: "你喜歡的數字是？", zh_hk: "你喜歡的數字是？" }
+      - { ja: "好きな乗り物は？", en: "What is your favorite vehicle?", zh_cn: "你喜欢的交通工具是？", zh_tw: "你喜歡的交通工具是？", zh_hk: "你喜歡的交通工具是？" }
+  whatif:
+    name: { ja: "もしも", en: "What if", zh_cn: "如果", zh_tw: "如果", zh_hk: "如果" }
+    aliases: ["whatif", "if", "もし"]
+    topics:
+      - { ja: "もし 1 日だけ透明になれたら？", en: "If you could be invisible for a day?", zh_cn: "如果能隐身一天，你会做什么？", zh_tw: "如果能隱形一天，你會做什麼？", zh_hk: "如果能隱形一天，你會做甚麼？" }
+      - { ja: "もし 100 万円もらったら何に使う？", en: "What would you do with a million yen?", zh_cn: "如果得到一百万日元，你会怎么用？", zh_tw: "如果得到一百萬日圓，你會怎麼用？", zh_hk: "如果得到一百萬日圓，你會怎樣用？" }
+      - { ja: "もし動物と話せたら、何と話したい？", en: "If you could talk to animals, which one?", zh_cn: "如果能和动物说话，你想和谁聊？", zh_tw: "如果能和動物說話，你想和誰聊？", zh_hk: "如果能和動物說話，你想和誰聊？" }
+      - { ja: "もしマイクラの世界に入れたら何をする？", en: "If you could enter Minecraft, what would you do?", zh_cn: "如果能进入我的世界，你会做什么？", zh_tw: "如果能進入 Minecraft 的世界，你會做什麼？", zh_hk: "如果能進入 Minecraft 的世界，你會做甚麼？" }
+      - { ja: "もし 1 つだけ超能力が使えたら？", en: "If you could have one superpower?", zh_cn: "如果能拥有一种超能力？", zh_tw: "如果能擁有一種超能力？", zh_hk: "如果能擁有一種超能力？" }
+      - { ja: "もし無人島に 1 つだけ持っていくなら？", en: "One thing to bring to a desert island?", zh_cn: "如果去无人岛只能带一样东西？", zh_tw: "如果去無人島只能帶一樣東西？", zh_hk: "如果去無人島只能帶一樣東西？" }
+      - { ja: "もし過去に戻れるなら、いつに戻る？", en: "If you could go back in time, when?", zh_cn: "如果能回到过去，你想回到什么时候？", zh_tw: "如果能回到過去，你想回到什麼時候？", zh_hk: "如果能回到過去，你想回到甚麼時候？" }
+      - { ja: "もし好きな職業になれるなら？", en: "If you could have any job?", zh_cn: "如果能做任何职业，你想做什么？", zh_tw: "如果能做任何職業，你想做什麼？", zh_hk: "如果能做任何職業，你想做甚麼？" }
+      - { ja: "もし 1 週間休みがあったら？", en: "If you had a week off?", zh_cn: "如果有一周假期，你会做什么？", zh_tw: "如果有一週假期，你會做什麼？", zh_hk: "如果有一星期假期，你會做甚麼？" }
+      - { ja: "もし宇宙に行けたら何をする？", en: "If you could go to space, what would you do?", zh_cn: "如果能去太空，你会做什么？", zh_tw: "如果能去太空，你會做什麼？", zh_hk: "如果能去太空，你會做甚麼？" }
+      - { ja: "もしゲームのキャラになれるなら？", en: "If you could become a game character?", zh_cn: "如果能变成游戏角色，你想当谁？", zh_tw: "如果能變成遊戲角色，你想當誰？", zh_hk: "如果能變成遊戲角色，你想當誰？" }
+      - { ja: "もし自分のお店を開くなら何屋さん？", en: "If you opened a shop, what kind?", zh_cn: "如果开一家自己的店，会是什么店？", zh_tw: "如果開一家自己的店，會是什麼店？", zh_hk: "如果開一家自己的店，會是甚麼店？" }
+      - { ja: "もし 1 日だけ別の人になれるなら？", en: "If you could be someone else for a day?", zh_cn: "如果能当一天别人，你想当谁？", zh_tw: "如果能當一天別人，你想當誰？", zh_hk: "如果能當一天別人，你想當誰？" }
+      - { ja: "もし住む国を選べるなら？", en: "If you could live in any country?", zh_cn: "如果能选择住在哪个国家？", zh_tw: "如果能選擇住在哪個國家？", zh_hk: "如果能選擇住在哪個國家？" }
+      - { ja: "もし明日世界が終わるなら何をする？", en: "If the world ended tomorrow, what would you do?", zh_cn: "如果明天是世界末日，你会做什么？", zh_tw: "如果明天是世界末日，你會做什麼？", zh_hk: "如果明天是世界末日，你會做甚麼？" }
+  daily:
+    name: { ja: "日常", en: "Daily life", zh_cn: "日常", zh_tw: "日常", zh_hk: "日常" }
+    aliases: ["daily", "にちじょう"]
+    topics:
+      - { ja: "今日あったいいことは？", en: "What good thing happened today?", zh_cn: "今天发生了什么好事？", zh_tw: "今天發生了什麼好事？", zh_hk: "今天發生了甚麼好事？" }
+      - { ja: "最近うれしかったことは？", en: "What made you happy recently?", zh_cn: "最近让你开心的事是？", zh_tw: "最近讓你開心的事是？", zh_hk: "最近讓你開心的事是？" }
+      - { ja: "最近買ってよかったものは？", en: "What was a good buy recently?", zh_cn: "最近买了什么好东西？", zh_tw: "最近買了什麼好東西？", zh_hk: "最近買了甚麼好東西？" }
+      - { ja: "朝は強い？ 弱い？", en: "Are you a morning person?", zh_cn: "你早上起得来吗？", zh_tw: "你早上起得來嗎？", zh_hk: "你早上容易起牀嗎？" }
+      - { ja: "最近始めたことは？", en: "What did you start recently?", zh_cn: "你最近开始做的事是？", zh_tw: "你最近開始做的事是？", zh_hk: "你最近開始做的事是？" }
+      - { ja: "寝る前によくすることは？", en: "What do you usually do before bed?", zh_cn: "你睡前常做什么？", zh_tw: "你睡前常做什麼？", zh_hk: "你睡前常做甚麼？" }
+      - { ja: "最近ちょっと困っていることは？", en: "Anything bothering you lately?", zh_cn: "最近有点烦恼的事是？", zh_tw: "最近有點煩惱的事是？", zh_hk: "最近有點煩惱的事是？" }
+      - { ja: "今週の目標は？", en: "What is your goal this week?", zh_cn: "这周的目标是？", zh_tw: "這週的目標是？", zh_hk: "這星期的目標是？" }
+      - { ja: "よく見る動画のジャンルは？", en: "What kind of videos do you watch?", zh_cn: "你常看的视频类型是？", zh_tw: "你常看的影片類型是？", zh_hk: "你常看的影片類型是？" }
+      - { ja: "今年やってみたいことは？", en: "What do you want to try this year?", zh_cn: "你今年想尝试什么？", zh_tw: "你今年想嘗試什麼？", zh_hk: "你今年想嘗試甚麼？" }
+      - { ja: "最近笑ったことは？", en: "What made you laugh recently?", zh_cn: "最近让你笑的事是？", zh_tw: "最近讓你笑的事是？", zh_hk: "最近讓你笑的事是？" }
+      - { ja: "犬派？ 猫派？", en: "Dogs or cats?", zh_cn: "狗派还是猫派？", zh_tw: "狗派還是貓派？", zh_hk: "狗派還是貓派？" }
+      - { ja: "インドア派？ アウトドア派？", en: "Indoors or outdoors?", zh_cn: "室内派还是户外派？", zh_tw: "室內派還是戶外派？", zh_hk: "室內派還是戶外派？" }
+      - { ja: "自分の口ぐせは？", en: "Do you have a catchphrase?", zh_cn: "你的口头禅是？", zh_tw: "你的口頭禪是？", zh_hk: "你的口頭禪是？" }
+      - { ja: "ついやってしまうクセは？", en: "A habit you cannot stop?", zh_cn: "你忍不住会做的小习惯是？", zh_tw: "你忍不住會做的小習慣是？", zh_hk: "你忍不住會做的小習慣是？" }
+  voicemc:
+    name: { ja: "VoiceMC", en: "VoiceMC", zh_cn: "VoiceMC", zh_tw: "VoiceMC", zh_hk: "VoiceMC" }
+    aliases: ["voicemc", "server", "サーバー"]
+    topics:
+      - { ja: "VoiceMC で一番好きな場所は？", en: "Your favorite place on VoiceMC?", zh_cn: "你在 VoiceMC 最喜欢的地方是？", zh_tw: "你在 VoiceMC 最喜歡的地方是？", zh_hk: "你在 VoiceMC 最喜歡的地方是？" }
+      - { ja: "VoiceMC を知ったきっかけは？", en: "How did you find VoiceMC?", zh_cn: "你是怎么知道 VoiceMC 的？", zh_tw: "你是怎麼知道 VoiceMC 的？", zh_hk: "你是怎樣知道 VoiceMC 的？" }
+      - { ja: "VoiceMC で作ってみたい建物は？", en: "What would you like to build on VoiceMC?", zh_cn: "你想在 VoiceMC 建造什么？", zh_tw: "你想在 VoiceMC 蓋什麼？", zh_hk: "你想在 VoiceMC 建造甚麼？" }
+      - { ja: "VoiceMC にあったらいいなと思うものは？", en: "What would you like VoiceMC to have?", zh_cn: "你希望 VoiceMC 有什么？", zh_tw: "你希望 VoiceMC 有什麼？", zh_hk: "你希望 VoiceMC 有甚麼？" }
+      - { ja: "VoiceMC で一番の思い出は？", en: "Your best memory on VoiceMC?", zh_cn: "你在 VoiceMC 最难忘的回忆是？", zh_tw: "你在 VoiceMC 最難忘的回憶是？", zh_hk: "你在 VoiceMC 最難忘的回憶是？" }
+      - { ja: "よく行く資源ワールドは？", en: "Which resource world do you visit most?", zh_cn: "你最常去哪个资源世界？", zh_tw: "你最常去哪個資源世界？", zh_hk: "你最常去哪個資源世界？" }
+      - { ja: "自分の家の自慢ポイントは？", en: "What are you proud of in your house?", zh_cn: "你家最值得炫耀的地方是？", zh_tw: "你家最值得炫耀的地方是？", zh_hk: "你家最值得炫耀的地方是？" }
+      - { ja: "みんなで作ってみたいものは？", en: "What would you like to build together?", zh_cn: "你想和大家一起建造什么？", zh_tw: "你想和大家一起蓋什麼？", zh_hk: "你想和大家一起建造甚麼？" }
+      - { ja: "VoiceMC であったらいいイベントは？", en: "What event would you like on VoiceMC?", zh_cn: "你希望 VoiceMC 举办什么活动？", zh_tw: "你希望 VoiceMC 舉辦什麼活動？", zh_hk: "你希望 VoiceMC 舉辦甚麼活動？" }
+      - { ja: "ボイスチャットで話すのは得意？", en: "Are you good at talking on voice chat?", zh_cn: "你擅长用语音聊天吗？", zh_tw: "你擅長用語音聊天嗎？", zh_hk: "你擅長用語音聊天嗎？" }
+      - { ja: "VoiceMC で最初にしたことは？", en: "What did you do first on VoiceMC?", zh_cn: "你在 VoiceMC 做的第一件事是？", zh_tw: "你在 VoiceMC 做的第一件事是？", zh_hk: "你在 VoiceMC 做的第一件事是？" }
+      - { ja: "VoiceMC の好きなところは？", en: "What do you like about VoiceMC?", zh_cn: "你喜欢 VoiceMC 的哪里？", zh_tw: "你喜歡 VoiceMC 的哪裡？", zh_hk: "你喜歡 VoiceMC 的哪方面？" }
+      - { ja: "いま作っているものは？", en: "What are you building right now?", zh_cn: "你现在在建造什么？", zh_tw: "你現在在蓋什麼？", zh_hk: "你現在在建造甚麼？" }
+      - { ja: "最近見つけたおもしろい場所は？", en: "Found any interesting place recently?", zh_cn: "最近发现了什么有趣的地方吗？", zh_tw: "最近發現了什麼有趣的地方嗎？", zh_hk: "最近發現了甚麼有趣的地方嗎？" }
+      - { ja: "VoiceMC でやってみたい企画は？", en: "What project would you like to try on VoiceMC?", zh_cn: "你想在 VoiceMC 尝试什么企划？", zh_tw: "你想在 VoiceMC 嘗試什麼企劃？", zh_hk: "你想在 VoiceMC 嘗試甚麼企劃？" }
