@@ -1,10 +1,11 @@
 # VoiceMC のお題（vcmc-odai が /odai で出します）
 # GitHub の vcmc-wiki の site/odai/topics.yml を書き換えると、サーバーに届きます（6 時間ごと、または /odai reload）。
 # お題は ja（日本語）が必須で、en・zh_cn・zh_tw・zh_hk は無ければ日本語で出します。1 つのお題は 100 文字まで。
-# 12 文字くらいまでの短いお題は、画面の真ん中に大きく出ます。
+# 12 文字くらいまでの短いお題は、画面の真ん中に大きく出ます。icon はお題の画面（/odai gui）に出すアイテムです。
 genres:
   game:
     name: { ja: "ゲーム", en: "Games", zh_cn: "游戏", zh_tw: "遊戲", zh_hk: "遊戲" }
+    icon: DIAMOND_SWORD
     aliases: ["game", "games", "げーむ"]
     topics:
       - { ja: "昔好きだったゲームは？", en: "What game did you love when you were younger?", zh_cn: "你以前喜欢的游戏是什么？", zh_tw: "你以前喜歡的遊戲是什麼？", zh_hk: "你以前喜歡的遊戲是甚麼？" }
@@ -24,6 +25,7 @@ genres:
       - { ja: "ゲームで一番うれしかった瞬間は？", en: "What was your happiest moment in a game?", zh_cn: "游戏中让你最开心的瞬间是？", zh_tw: "遊戲中讓你最開心的瞬間是？", zh_hk: "遊戲中讓你最開心的瞬間是？" }
   minecraft:
     name: { ja: "マイクラ", en: "Minecraft", zh_cn: "我的世界", zh_tw: "Minecraft", zh_hk: "Minecraft" }
+    icon: GRASS_BLOCK
     aliases: ["minecraft", "mc", "まいくら"]
     topics:
       - { ja: "マイクラを始めたきっかけは？", en: "How did you start playing Minecraft?", zh_cn: "你是怎么开始玩我的世界的？", zh_tw: "你是怎麼開始玩 Minecraft 的？", zh_hk: "你是怎樣開始玩 Minecraft 的？" }
@@ -43,6 +45,7 @@ genres:
       - { ja: "村人との取引で好きなものは？", en: "What is your favorite villager trade?", zh_cn: "你喜欢和村民交易什么？", zh_tw: "你喜歡和村民交易什麼？", zh_hk: "你喜歡和村民交易甚麼？" }
   memory:
     name: { ja: "思い出", en: "Memories", zh_cn: "回忆", zh_tw: "回憶", zh_hk: "回憶" }
+    icon: PAINTING
     aliases: ["memory", "memories", "おもいで"]
     topics:
       - { ja: "子どものころの夢は？", en: "What was your childhood dream?", zh_cn: "你小时候的梦想是？", zh_tw: "你小時候的夢想是？", zh_hk: "你小時候的夢想是？" }
@@ -62,6 +65,7 @@ genres:
       - { ja: "卒業式の思い出は？", en: "A memory from your graduation?", zh_cn: "说说毕业典礼的回忆", zh_tw: "說說畢業典禮的回憶", zh_hk: "說說畢業典禮的回憶" }
   food:
     name: { ja: "食べ物", en: "Food", zh_cn: "美食", zh_tw: "食物", zh_hk: "食物" }
+    icon: BREAD
     aliases: ["food", "たべもの"]
     topics:
       - { ja: "好きな食べ物は？", en: "What is your favorite food?", zh_cn: "你喜欢的食物是？", zh_tw: "你喜歡的食物是？", zh_hk: "你喜歡的食物是？" }
@@ -81,6 +85,7 @@ genres:
       - { ja: "コンビニでよく買うものは？", en: "What do you often buy at the convenience store?", zh_cn: "你常在便利店买什么？", zh_tw: "你常在便利商店買什麼？", zh_hk: "你常在便利店買甚麼？" }
   favorite:
     name: { ja: "好きなもの", en: "Favorites", zh_cn: "喜欢的东西", zh_tw: "喜歡的東西", zh_hk: "喜歡的東西" }
+    icon: POPPY
     aliases: ["favorite", "favorites", "すき"]
     topics:
       - { ja: "好きな季節とその理由は？", en: "Your favorite season, and why?", zh_cn: "你喜欢的季节和理由是？", zh_tw: "你喜歡的季節和理由是？", zh_hk: "你喜歡的季節和理由是？" }
@@ -100,6 +105,7 @@ genres:
       - { ja: "好きな乗り物は？", en: "What is your favorite vehicle?", zh_cn: "你喜欢的交通工具是？", zh_tw: "你喜歡的交通工具是？", zh_hk: "你喜歡的交通工具是？" }
   whatif:
     name: { ja: "もしも", en: "What if", zh_cn: "如果", zh_tw: "如果", zh_hk: "如果" }
+    icon: ENDER_EYE
     aliases: ["whatif", "if", "もし"]
     topics:
       - { ja: "もし 1 日だけ透明になれたら？", en: "If you could be invisible for a day?", zh_cn: "如果能隐身一天，你会做什么？", zh_tw: "如果能隱形一天，你會做什麼？", zh_hk: "如果能隱形一天，你會做甚麼？" }
@@ -119,6 +125,7 @@ genres:
       - { ja: "もし明日世界が終わるなら何をする？", en: "If the world ended tomorrow, what would you do?", zh_cn: "如果明天是世界末日，你会做什么？", zh_tw: "如果明天是世界末日，你會做什麼？", zh_hk: "如果明天是世界末日，你會做甚麼？" }
   daily:
     name: { ja: "日常", en: "Daily life", zh_cn: "日常", zh_tw: "日常", zh_hk: "日常" }
+    icon: SUNFLOWER
     aliases: ["daily", "にちじょう"]
     topics:
       - { ja: "今日あったいいことは？", en: "What good thing happened today?", zh_cn: "今天发生了什么好事？", zh_tw: "今天發生了什麼好事？", zh_hk: "今天發生了甚麼好事？" }
@@ -138,6 +145,7 @@ genres:
       - { ja: "ついやってしまうクセは？", en: "A habit you cannot stop?", zh_cn: "你忍不住会做的小习惯是？", zh_tw: "你忍不住會做的小習慣是？", zh_hk: "你忍不住會做的小習慣是？" }
   voicemc:
     name: { ja: "VoiceMC", en: "VoiceMC", zh_cn: "VoiceMC", zh_tw: "VoiceMC", zh_hk: "VoiceMC" }
+    icon: NOTE_BLOCK
     aliases: ["voicemc", "server", "サーバー"]
     topics:
       - { ja: "VoiceMC で一番好きな場所は？", en: "Your favorite place on VoiceMC?", zh_cn: "你在 VoiceMC 最喜欢的地方是？", zh_tw: "你在 VoiceMC 最喜歡的地方是？", zh_hk: "你在 VoiceMC 最喜歡的地方是？" }
