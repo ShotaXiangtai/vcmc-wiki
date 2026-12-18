@@ -35,6 +35,9 @@ jobs:
       - name: 記事の一覧（site/pages/index.json）を作る
         run: node scripts/build-index.mjs
 
+      - name: 検索エンジンと AI 向けのファイル（本文・sitemap.xml・llms.txt）を作る
+        run: node scripts/build-static.mjs
+
       - name: Cloudflare に公開
         run: npx --yes wrangler@4.169.0 deploy
         env:

@@ -6,6 +6,11 @@
   // Cloudflare のアカウント（公開されても困らない番号）
   "account_id": "80d3e52b6dc7cc3455e45800d07edefd",
   "compatibility_date": "2026-11-01",
+  // サイトの一番上（/?p=ページ名）だけ通る Worker。記事の本文を index.html に差し込んで、
+  // JavaScript を動かさない検索エンジンや AI のクローラーにも読めるようにする（worker/index.js）
+  "main": "worker/index.js",
+  // config.js の mainPage と同じ（?p= が無いときに表示するページ）
+  "vars": { "MAIN_PAGE": "メインページ" },
   // 独自ドメイン。DNS レコードと証明書は Cloudflare が自動で作り、更新する
   "routes": [{ "pattern": "wiki.vcmc.jp", "custom_domain": true }],
   // *.workers.dev とプレビュー用の URL では公開しない（同じ中身が別の URL に出ないように）
@@ -14,6 +19,9 @@
   "assets": {
     // 公開するのは site/ の中だけ
     "directory": "./site",
+    "binding": "ASSETS",
+    // Worker を通すのは、サイトの一番上と、外から見せない差し込み用のファイルだけ（ほかはそのまま返す）
+    "run_worker_first": ["/", "/_prerender/*"],
     // 無いページは 404.html を 404 で返す
     "not_found_handling": "404-page",
     // /edit.html は /edit に転送し、/edit で edit.html を返す（どちらの URL でも開ける）

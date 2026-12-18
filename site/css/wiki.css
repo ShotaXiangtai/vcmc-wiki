@@ -135,9 +135,16 @@ body {
 }
 .mw-jump-link:focus {
   position: absolute; top: 4px; left: 4px; z-index: 1000;
-  $1var(--bg-content); padding: 4px 8px; border: 1px solid var(--border);
+  background: var(--bg-content); padding: 4px 8px; border: 1px solid var(--border);
 }
 .loading, .noscript { margin: 2em; color: var(--text-subtle); }
+/* 検索エンジンと AI のクローラー向けに、Worker が差し込む本文（worker/index.js）。
+   JavaScript が動くブラウザでは隠して、view.js が描く画面を出す。JavaScript が無いときは、こちらを読める */
+.js .wiki-prerender { display: none; }
+html:not(.js) .loading { display: none; }
+.wiki-prerender { max-width: 60em; margin: 1em auto; padding: 0 1em; line-height: 1.7; }
+.wiki-prerender table { border-collapse: collapse; }
+.wiki-prerender th, .wiki-prerender td { border: 1px solid var(--border); padding: 0.2em 0.5em; }
 
 /* ---- リンク --------------------------------------------------------------- */
 a { color: var(--link); text-decoration: none; }

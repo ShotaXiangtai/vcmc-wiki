@@ -1,0 +1,13 @@
+# 返すときに足すヘッダー（Cloudflare の静的アセットの書き方）
+# 日本語が文字化けしないように、文字コード（UTF-8）も付ける
+# 記事の Markdown は、AI がそのまま読めるように公開している（llms.txt から指す）。
+# 検索結果には、同じ中身の記事のページ（/?p=ページ名）を出したいので、Markdown は検索に出さない
+/pages/*.md
+  X-Robots-Tag: noindex
+  Content-Type: text/markdown; charset=utf-8
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8

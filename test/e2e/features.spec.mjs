@@ -188,6 +188,7 @@ test.describe('ダークモード', () => {
     await setup(page);
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/');
+    await expect(page.locator('#content')).toBeVisible(); // 画面の枠は view.js が作る
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('#content')).backgroundColor)).toBe('rgb(27, 30, 34)');
   });
 });

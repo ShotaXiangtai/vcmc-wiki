@@ -46,15 +46,18 @@ site/                        Cloudflare で公開するもの
   js/notfound.js / games.js  404 ページ / かくしミニゲーム 10 種類（ほりほりチャレンジ〈CPS 測定つき〉・ジャンプでのぼれ！・どかんさがし・ブロックくずし・つみつみ鉱石・トロッコれっしゃ・スライムたたき・よけろ！落ちブロック・鉱石あわせ・はんのう速度）
   js/vendor/                 marked と DOMPurify（CDN は使わず同梱）
   pages/*.md                 記事。ファイル名がそのままページ名（日本語 OK）
+  robots.txt / _headers      検索エンジン向けの案内 / 返すときに足すヘッダー（記事の Markdown は検索に出さない）
 scripts/
   rules.mjs                  ページ名・本文のルール
   build-index.mjs            pages/index.json（一覧・更新日・カテゴリ・リンク）と pages/search.json（全文検索）を作る
+  build-static.mjs           検索エンジンと AI 向けのファイル（記事ごとの本文 _prerender/・sitemap.xml・llms.txt・llms-full.txt）を作る
   validate.mjs               記事と、PR の説明欄の同意チェックを検証する
   serve.mjs                  ローカル確認用の Web サーバー
   capture-guide.mjs          「投稿のしかた」の 1 枚目の画像を撮り直す
   copy-vendor.mjs            marked / DOMPurify を site/js/vendor にコピー
+worker/index.js              サイトの一番上（/?p=ページ名）だけ通る Worker。記事の本文を index.html に差し込む
 .github/
-  workflows/deploy.yml       main に push されたら 検証 → 一覧作成 → Pages に公開
+  workflows/deploy.yml       main に push されたら 検証 → 一覧作成 → 検索エンジンと AI 向けのファイル作成 → Cloudflare に公開
   workflows/validate.yml     PR のときに記事と同意チェックを検証
   pull_request_template.md   PR の説明欄のひな形（利用規約・ライセンスへの同意）
 test/                        テスト（unit: スクリプト / e2e: 画面）
@@ -66,7 +69,7 @@ LICENSE                      プログラムのライセンス（MIT）
 
 ## 1. リポジトリと公開（Cloudflare）の設定
 
-サイトは Cloudflare の Worker「vcmc-wiki」に、`site/` を静的アセットとして公開しています（設定は `wrangler.jsonc`）。main に push（PR のマージを含む）すると、Actions の「Deploy」が記事を検証し、記事の一覧（`site/pages/index.json`・`search.json`）を作ってから `wrangler deploy` で公開します（1 分ほど）。
+サイトは Cloudflare の Worker「vcmc-wiki」に、`site/` を静的アセットとして公開しています（設定は `wrangler.jsonc`）。main に push（PR のマージを含む）すると、Actions の「Deploy」が記事を検証し、記事の一覧（`site/pages/index.json`・`search.json`）と、検索エンジンと AI 向けのファイルを作ってから `wrangler deploy` で公開します（1 分ほど）。
 
 公開時に [GitHub CLI](https://cli.github.com/)（`gh`）で次の設定をしてあります。作り直すときや、別のリポジトリに移すときの参考にしてください。
 
@@ -93,6 +96,7 @@ gh workflow run deploy.yml -R ShotaXiangtai/vcmc-wiki
 | --- | --- | --- |
 | 公開 | `site/` を Worker「vcmc-wiki」の静的アセットとして公開。無い URL は `404.html` を 404 で返す。`/edit.html` のような `.html` 付きの URL は `/edit` に転送する（どちらでも開ける） | `wrangler.jsonc` |
 | 独自ドメイン | `wiki.vcmc.jp`。DNS レコードと証明書は Cloudflare が自動で作り、更新する（同じ名前の DNS レコードを手で作ると、独自ドメインを付けられない） | `wrangler.jsonc` の `routes` |
+| 検索エンジンと AI | 記事の本文はふだんブラウザの JavaScript が描くので、JavaScript を動かさないクローラー（AI の検索など）には何も見えない。そこで公開前に `build-static.mjs` が記事ごとの本文の HTML・説明文・構造化データ（JSON-LD。よくある質問は FAQPage）を作り、`worker/index.js` が `/?p=ページ名` の index.html に差し込む。ブラウザでは CSS で隠れていて、ふだんの表示は変わらない。無いページは 404、検索・カテゴリ・特別ページは noindex で返す。あわせて `sitemap.xml` と、AI 向けの案内 `llms.txt`（記事の Markdown へのリンク）・`llms-full.txt`（全部の記事）も作る。作ったファイルは Git に入れない | `scripts/build-static.mjs`・`worker/index.js`・`wrangler.jsonc` の `main` と `assets.run_worker_first` |
 | API トークン | Actions から公開するためのトークン | Settings → Secrets and variables → Actions の `CLOUDFLARE_API_TOKEN` |
 | マージしたブランチを自動で消す | Automatically delete head branches | Settings → General → Pull Requests |
 | 初めての投稿者の Actions | 初めて投稿する人の PR は、検証（Actions）を動かす前に管理者の承認が必要 | Settings → Actions → General → Approval for running fork pull request workflows |
@@ -100,7 +104,7 @@ gh workflow run deploy.yml -R ShotaXiangtai/vcmc-wiki
 手元から公開するとき（`npx wrangler@4 login` でログイン済みなら）：
 
 ```bash
-node scripts/build-index.mjs && npx wrangler@4 deploy
+node scripts/build-index.mjs && node scripts/build-static.mjs && npx wrangler@4 deploy
 ```
 
 2026年11月29日に GitHub Pages から Cloudflare に移しました。
@@ -173,6 +177,7 @@ $env:PW_CHANNEL = 'msedge'; npm run test:e2e
 
 - 編集画面の見た目を変えたら、「投稿のしかた」の 1 枚目の画像を撮り直す：`npm run serve` は不要で、`node scripts/capture-guide.mjs`
 - marked / DOMPurify を更新する：`npm install marked@latest dompurify@latest` のあと `npm run vendor`
+- クローラーに見える形（Worker が本文を差し込んだ形）を手元で確かめる：`npm run build:index && node scripts/build-static.mjs` のあと `npx wrangler@4 dev`（`http://localhost:8787/?p=ページ名`）
 
 ---
 

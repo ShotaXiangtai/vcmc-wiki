@@ -5,6 +5,12 @@ node_modules/
 site/pages/index.json
 site/pages/search.json
 
+# build-static.mjs が作る、検索エンジンと AI 向けのファイル（公開時に GitHub Actions が作る）
+site/_prerender/
+site/sitemap.xml
+site/llms.txt
+site/llms-full.txt
+
 # 秘密の値を書いたファイルを置かないための保険
 .env
 .env.*

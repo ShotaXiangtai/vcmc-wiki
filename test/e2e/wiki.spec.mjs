@@ -1,10 +1,13 @@
 // サイトの画面テスト。GitHub へのアクセスはモックする（外部には接続しない）。
 // スクリーンショットは test-results/screenshots/ に保存する。
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
 const SHOTS = 'test-results/screenshots';
 const REPO = 'https://github.com/ShotaXiangtai/vcmc-wiki';
 const enc = encodeURIComponent;
+/** 記事の数（webServer が先に作る site/pages/index.json から。記事が増えてもテストを直さなくてよいように） */
+const pageCount = () => JSON.parse(readFileSync('site/pages/index.json', 'utf8')).length;
 
 /** クリップボードの中身（Windows は改行が CRLF になるので LF にそろえる） */
 const readClipboard = (page) => page.evaluate(() => navigator.clipboard.readText()).then((t) => t.split(String.fromCharCode(13)).join(''));
@@ -29,7 +32,7 @@ test.describe('閲覧', () => {
     const { errors } = await setup(page);
     await page.goto('/');
     await expect(page.locator('#firstHeading')).toHaveText('メインページ');
-    await expect(page).toHaveTitle('VoiceMC Wiki');
+    await expect(page).toHaveTitle('VoiceMC Wiki - みんなで作る攻略・ルール集');
     await expect(page.locator('#siteSub')).toHaveText('出典: VoiceMC Wiki');
     await expect(page.locator('#p-logo .logo-name')).toHaveText('VoiceMC Wiki');
     await expect(page.locator('#ca-view')).toHaveClass(/selected/);
@@ -71,20 +74,28 @@ test.describe('閲覧', () => {
 
   test('内部リンクは青、存在しないページは赤リンクで作成画面へ', async ({ page }) => {
     const { errors } = await setup(page);
+    // 記事はみんなが書き足すので、無いページへのリンクは、メインページの Markdown に足して試す
+    await page.route((url) => decodeURIComponent(url.pathname) === '/pages/メインページ.md', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: `${await res.text()}
+
+[[まだ無いページ]]
+` });
+    });
     await page.goto('/');
     const blue = page.locator('#mw-content-text a.wikilink', { hasText: 'はじめかた' }).first();
     await expect(blue).not.toHaveClass(/new/);
     await expect(blue).toHaveAttribute('href', `./?p=${enc('はじめかた')}`);
 
-    const red = page.locator('#mw-content-text a.wikilink.new', { hasText: 'サーバーのルール' }).first();
-    await expect(red).toHaveAttribute('href', `edit.html?p=${enc('サーバーのルール')}`);
-    await expect(red).toHaveAttribute('title', 'サーバーのルール（存在しないページ）');
+    const red = page.locator('#mw-content-text a.wikilink.new', { hasText: 'まだ無いページ' }).first();
+    await expect(red).toHaveAttribute('href', `edit.html?p=${enc('まだ無いページ')}`);
+    await expect(red).toHaveAttribute('title', 'まだ無いページ（存在しないページ）');
     expect(await red.evaluate((a) => getComputedStyle(a).color)).toBe('rgb(186, 0, 0)');
 
     await red.click();
     await expect(page).toHaveURL(/edit\.html\?p=/);
-    await expect(page.locator('#firstHeading')).toHaveText('「サーバーのルール」を作成中');
-    await expect(page.locator('#wpTitle')).toHaveValue('サーバーのルール');
+    await expect(page.locator('#firstHeading')).toHaveText('「まだ無いページ」を作成中');
+    await expect(page.locator('#wpTitle')).toHaveValue('まだ無いページ');
     await expect(page.locator('#wpTitle')).not.toHaveAttribute('readonly', '');
     await expect(page.locator('#ca-create')).toHaveClass(/selected/);
     expect(errors).toEqual([]);
@@ -97,12 +108,13 @@ test.describe('閲覧', () => {
     await expect(toc).toBeVisible();
     await expect(toc.locator('.toctitle h2')).toHaveText('目次');
     const numbers = await toc.locator('.tocnumber').allTextContents();
-    expect(numbers).toEqual(['1', '1.1', '2', '3', '4']);
-    await expect(toc.locator('.toctext').nth(1)).toHaveText('ボイスチャットを使うには');
+    expect(numbers).toEqual(['1', '2', '2.1', '3', '4', '5', '6']);
+    await expect(toc.locator('.toctext').nth(2)).toHaveText('ボイスチャットを使うには');
 
     const order = await page.evaluate(() => [...document.querySelector('#mw-content-text').children].map((e) => e.id || e.tagName).slice(0, 4));
     expect(order[0]).toBe('P');
-    expect(order.indexOf('toc')).toBeLessThan(order.indexOf('参加のしかた'));
+    expect(order.indexOf('toc')).toBeGreaterThan(0);
+    expect(order.indexOf('toc')).toBeLessThan(order.indexOf('参加する前に'));
 
     await toc.locator('a', { hasText: '便利なコマンド' }).click();
     await expect(page).toHaveURL(new RegExp(`#${enc('便利なコマンド')}$`));
@@ -144,7 +156,7 @@ test.describe('閲覧', () => {
     const { errors } = await setup(page);
     await page.goto('/?special=all');
     await expect(page.locator('#firstHeading')).toHaveText('全ページ一覧');
-    await expect(page.locator('.mw-allpages-chunk li')).toHaveCount(14);
+    await expect(page.locator('.mw-allpages-chunk li')).toHaveCount(pageCount());
 
     await page.locator('#searchInput').fill('サーバー');
     await page.locator('#searchInput').press('Enter');
@@ -613,7 +625,9 @@ test.describe('編集', () => {
     const preview = page.locator('#wikiPreview');
     await expect(preview.locator('h2', { hasText: '追加した節' })).toBeVisible();
     await expect(preview.locator('strong', { hasText: '強調' })).toBeVisible();
-    await expect(preview.locator('a.wikilink.new', { hasText: 'よくある質問' }).last()).toBeVisible();
+    const added = preview.locator('a.wikilink', { hasText: 'よくある質問' }).last();
+    await expect(added).toBeVisible();
+    await expect(added).not.toHaveClass(/new/);
     await expect(preview.locator('#toc')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/05-edit-preview.png`, fullPage: true });
 

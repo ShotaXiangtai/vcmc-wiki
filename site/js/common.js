@@ -71,8 +71,9 @@
     return Wiki.repoUrl() + '/new/' + branch + '/site/pages?filename=' + encodeURIComponent(title + '.md');
   };
 
+  /** タブのタイトル。空ならメインページ用（サイト名と説明）。Worker が最初に入れるタイトルと同じ形 */
   Wiki.setDocTitle = function (t) {
-    document.title = t ? t + ' - ' + cfg.siteName : cfg.siteName;
+    document.title = t ? t + ' - ' + cfg.siteName : cfg.siteName + ' - ' + cfg.siteTagline;
   };
 
   Wiki.params = function () {
