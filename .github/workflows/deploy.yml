@@ -42,3 +42,18 @@ jobs:
         run: npx --yes wrangler@4.169.0 deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      # 検索エンジンに、ページが新しくなったことを知らせる（IndexNow。Bing・Yandex・Seznam・Naver などが受け取る）。
+      # キーは公開して使うもの（サイトの /<キー>.txt に同じ文字列を置いてある）。失敗しても公開は止めない
+      - name: 検索エンジンに更新を知らせる（IndexNow）
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          HOST: wiki.vcmc.jp
+          INDEXNOW_KEY: cb18db89ddc9f8c50471bdf5725c8df8
+        run: |
+          sleep 30 # 公開した中身が届くのを待つ
+          curl -fsS "https://$HOST/sitemap.xml" | grep -o '<loc>[^<]*</loc>' | sed -e 's/<loc>//' -e 's#</loc>##' > urls.txt
+          jq -n --arg host "$HOST" --arg key "$INDEXNOW_KEY" --rawfile urls urls.txt \
+            '{host: $host, key: $key, keyLocation: "https://\($host)/\($key).txt", urlList: ($urls | split("\n") | map(select(length > 0)))}' \
+            | curl -sS -o /dev/null -w "IndexNow: %{http_code}\n" -X POST -H 'Content-Type: application/json; charset=utf-8' --data-binary @- https://api.indexnow.org/indexnow

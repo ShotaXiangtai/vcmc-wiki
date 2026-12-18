@@ -47,6 +47,7 @@ site/                        Cloudflare で公開するもの
   js/vendor/                 marked と DOMPurify（CDN は使わず同梱）
   pages/*.md                 記事。ファイル名がそのままページ名（日本語 OK）
   robots.txt / _headers      検索エンジン向けの案内 / 返すときに足すヘッダー（記事の Markdown は検索に出さない）
+  cb18db89….txt              IndexNow のキー（公開して使うもの。公開のたびに Actions がサイトマップの URL を知らせる）
 scripts/
   rules.mjs                  ページ名・本文のルール
   build-index.mjs            pages/index.json（一覧・更新日・カテゴリ・リンク）と pages/search.json（全文検索）を作る
