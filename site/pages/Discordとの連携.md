@@ -1,4 +1,4 @@
-Minecraft のアカウント（MCID）と、[公式 Discord](https://discord.gg/UC7Zgvkps8) のアカウントを **連携** できます。連携は **任意** です。しなくても、ふつうに遊べます。
+Minecraft のアカウント（MCID）と、[公式 Discord](https://discord.vcmc.jp) のアカウントを **連携** できます。連携は **任意** です。しなくても、ふつうに遊べます。
 
 連携すると、**エンダーチェストが 5 枠増える** などの特典があります。運営からの連絡も届きやすくなります。
 
@@ -6,7 +6,7 @@ Minecraft のアカウント（MCID）と、[公式 Discord](https://discord.gg/
 
 ## 連携のしかた
 
-先に [公式 Discord](https://discord.gg/UC7Zgvkps8) に入っておいてください。
+先に [公式 Discord](https://discord.vcmc.jp) に入っておいてください。
 
 1. ゲームで `/discord link` と打つ。チャットに **6 桁の番号** が出ます
 2. 公式 Discord のどこかのチャンネルで `/link` と打ち、出てきたボイスたんのコマンドを選んで、**番号を入れて送る**

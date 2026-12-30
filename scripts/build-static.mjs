@@ -20,7 +20,7 @@ export const SITE_NAME = 'VoiceMC Wiki';
 export const SITE_TAGLINE = 'みんなで作る攻略・ルール集';
 export const MAIN_PAGE = 'メインページ';
 const OFFICIAL_URL = 'https://www.vcmc.jp/';
-const DISCORD_URL = 'https://discord.gg/UC7Zgvkps8';
+const DISCORD_URL = 'https://discord.vcmc.jp';
 const LICENSE = { name: 'CC BY-SA 4.0', url: 'https://creativecommons.org/licenses/by-sa/4.0/deed.ja' };
 // 検索に出さないページ（書き方を試すためのページ）
 export const NOINDEX_PAGES = new Set(['テストページ']);
