@@ -54,21 +54,21 @@
   Wiki.editUrl = function (title) {
     return 'edit.html' + (title ? '?p=' + encodeURIComponent(title) : '');
   };
-  Wiki.repoUrl = function () {
-    return 'https://github.com/' + cfg.repo;
-  };
   Wiki.historyUrl = function (title) {
-    return Wiki.repoUrl() + '/commits/' + encodeURIComponent(cfg.branch) +
-      '/site/pages/' + encodeURIComponent(title) + '.md';
+    return './?special=history&p=' + encodeURIComponent(title);
   };
-  Wiki.pullsUrl = function () {
-    return Wiki.repoUrl() + '/pulls';
+  Wiki.revisionUrl = function (id) {
+    return './?special=revision&id=' + encodeURIComponent(id);
   };
-  /** GitHub の編集画面（既存ページ）または新規ファイル作成画面（新しいページ）の URL */
-  Wiki.githubEditUrl = function (title, exists) {
-    var branch = encodeURIComponent(cfg.branch);
-    if (exists) return Wiki.repoUrl() + '/edit/' + branch + '/site/pages/' + encodeURIComponent(title) + '.md';
-    return Wiki.repoUrl() + '/new/' + branch + '/site/pages?filename=' + encodeURIComponent(title + '.md');
+  Wiki.contributionsUrl = function (userId) {
+    return './?special=contributions&user=' + encodeURIComponent(userId);
+  };
+  /** Discord でログインして、いまの画面に戻ってくる URL（お知らせの印 notice は付けない） */
+  Wiki.loginUrl = function () {
+    var params = Wiki.params();
+    params.delete('notice');
+    var q = params.toString();
+    return '/auth/login?return=' + encodeURIComponent(location.pathname + (q ? '?' + q : '') + location.hash);
   };
 
   /** タブのタイトル。空ならメインページ用（サイト名と説明）。Worker が最初に入れるタイトルと同じ形 */
@@ -84,13 +84,185 @@
   // ページの取得
   // ---------------------------------------------------------------------------
 
-  /** 記事の Markdown を取得する。存在しなければ null */
-  Wiki.fetchPage = function (title) {
+  /** 記事の Markdown と版の番号（{ src, rev }）を取得する。存在しなければ null */
+  Wiki.fetchPageInfo = function (title) {
     return fetch('pages/' + encodeURIComponent(title) + '.md', { cache: 'no-cache' }).then(function (res) {
       if (res.status === 404) return null;
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.text();
+      var rev = Number(res.headers.get('X-Wiki-Rev')) || null;
+      return res.text().then(function (src) { return { src: src, rev: rev }; });
     });
+  };
+
+  /** 記事の Markdown を取得する。存在しなければ null */
+  Wiki.fetchPage = function (title) {
+    return Wiki.fetchPageInfo(title).then(function (p) { return p ? p.src : null; });
+  };
+
+  // ---------------------------------------------------------------------------
+  // API とログイン
+  // ---------------------------------------------------------------------------
+
+  /** API を呼ぶ（data があれば JSON で POST）。失敗したら Error（message は利用者に見せる日本語） */
+  Wiki.api = function (path, data) {
+    var opts = { cache: 'no-store', credentials: 'same-origin' };
+    if (data !== undefined) {
+      opts.method = 'POST';
+      opts.headers = { 'Content-Type': 'application/json' };
+      opts.body = JSON.stringify(data);
+    }
+    return fetch(path, opts).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (!res.ok) {
+          var err = new Error(body.error || ('通信に失敗しました（' + res.status + '）。'));
+          err.status = res.status;
+          throw err;
+        }
+        return body;
+      });
+    }, function () {
+      throw new Error('通信に失敗しました。接続を確かめて、もう一度試してください。');
+    });
+  };
+
+  var mePromise = null;
+  /**
+   * ログインしている人（{ user, mine, pendingCount }。ログインしていなければ user: null）。
+   * ログインの印のクッキー（wiki_login）が無いときは、サーバーに問い合わせない
+   */
+  Wiki.me = function (refresh) {
+    if (!mePromise || refresh) {
+      mePromise = /(?:^|;\s*)wiki_login=1/.test(document.cookie)
+        ? Wiki.api('/api/me').catch(function () { return { user: null }; })
+        : Promise.resolve({ user: null });
+    }
+    return mePromise;
+  };
+
+  Wiki.logout = function () {
+    return Wiki.api('/auth/logout', {}).then(function () { location.reload(); }, function () { location.reload(); });
+  };
+
+  /** 書いた人の名前（押すとその人の投稿の一覧）と、認証バッジ・運営の印。r: { author か name, userId か id, verified, admin } */
+  Wiki.userLabel = function (r) {
+    var name = r.author != null ? r.author : r.name;
+    var id = r.userId !== undefined ? r.userId : r.id;
+    var parts = [id
+      ? h('a', { href: Wiki.contributionsUrl(id), class: 'user-link' }, name || '（名前なし）')
+      : h('span', { class: 'user-link' }, name || '（不明）')];
+    if (r.verified) {
+      parts.push(h('span', { class: 'user-badge verified', title: 'VoiceMC の Discord で認証していて、Minecraft のアカウントとも連携している人です' }, '✔ 認証済み'));
+    }
+    if (r.admin) parts.push(h('span', { class: 'user-badge staff', title: 'Wiki の運営です' }, '運営'));
+    return h('span', { class: 'user-label' }, parts);
+  };
+
+  // ---------------------------------------------------------------------------
+  // 差分（行ごと）
+  // ---------------------------------------------------------------------------
+
+  /** Myers の方法で、行の並び a を b にする最短の手順を求める。[{ type: 'same' | 'add' | 'del', text }] */
+  function myersDiff(a, b) {
+    var n = a.length;
+    var m = b.length;
+    var add = function (t) { return { type: 'add', text: t }; };
+    var del = function (t) { return { type: 'del', text: t }; };
+    if (!n) return b.map(add);
+    if (!m) return a.map(del);
+    var max = n + m;
+    var v = { 1: 0 };
+    var trace = [];
+    for (var d = 0; d <= max; d++) {
+      // 違いが大きすぎるときは、全部消して全部足したことにする（ブラウザが固まらないように）
+      if (d > 3000) return a.map(del).concat(b.map(add));
+      trace.push(Object.assign({}, v));
+      for (var k = -d; k <= d; k += 2) {
+        var x = (k === -d || (k !== d && v[k - 1] < v[k + 1])) ? v[k + 1] : v[k - 1] + 1;
+        var y = x - k;
+        while (x < n && y < m && a[x] === b[y]) { x++; y++; }
+        v[k] = x;
+        if (x >= n && y >= m) return backtrack(trace, a, b);
+      }
+    }
+    return a.map(del).concat(b.map(add));
+  }
+
+  function backtrack(trace, a, b) {
+    var out = [];
+    var x = a.length;
+    var y = b.length;
+    for (var d = trace.length - 1; d >= 0; d--) {
+      var v = trace[d];
+      var k = x - y;
+      var prevK = (k === -d || (k !== d && v[k - 1] < v[k + 1])) ? k + 1 : k - 1;
+      var prevX = v[prevK];
+      var prevY = prevX - prevK;
+      while (x > prevX && y > prevY) { out.push({ type: 'same', text: a[x - 1] }); x--; y--; }
+      if (d > 0) {
+        if (x === prevX) out.push({ type: 'add', text: b[y - 1] });
+        else out.push({ type: 'del', text: a[x - 1] });
+      }
+      x = prevX;
+      y = prevY;
+    }
+    return out.reverse();
+  }
+
+  /** 2 つの文章の行ごとの差分 */
+  Wiki.diffLines = function (oldText, newText) {
+    var a = String(oldText || '').replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
+    var b = String(newText || '').replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
+    if (oldText == null || oldText === '') a = [];
+    if (newText == null || newText === '') b = [];
+    var start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) start++;
+    var endA = a.length;
+    var endB = b.length;
+    while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA--; endB--; }
+    var same = function (t) { return { type: 'same', text: t }; };
+    return a.slice(0, start).map(same)
+      .concat(myersDiff(a.slice(start, endA), b.slice(start, endB)))
+      .concat(a.slice(endA).map(same));
+  };
+
+  /** 差分の表（変わっていない行は、前後 3 行だけ見せる） */
+  Wiki.renderDiff = function (oldText, newText) {
+    var ops = Wiki.diffLines(oldText, newText);
+    var adds = 0;
+    var dels = 0;
+    ops.forEach(function (o) { if (o.type === 'add') adds++; else if (o.type === 'del') dels++; });
+    var CONTEXT = 3;
+    var show = ops.map(function (o) { return o.type !== 'same'; });
+    ops.forEach(function (o, i) {
+      if (o.type === 'same') return;
+      for (var j = Math.max(0, i - CONTEXT); j <= Math.min(ops.length - 1, i + CONTEXT); j++) show[j] = true;
+    });
+    var tbody = h('tbody');
+    var oldNo = 0;
+    var newNo = 0;
+    var skipped = 0;
+    function skipRow() {
+      if (!skipped) return;
+      tbody.appendChild(h('tr', { class: 'diff-skip' }, h('td', { colspan: 3 }, '… 変わっていない ' + skipped + ' 行 …')));
+      skipped = 0;
+    }
+    ops.forEach(function (o, i) {
+      if (o.type !== 'add') oldNo++;
+      if (o.type !== 'del') newNo++;
+      if (!show[i]) { skipped++; return; }
+      skipRow();
+      var sign = o.type === 'add' ? '+' : (o.type === 'del' ? '−' : ' ');
+      tbody.appendChild(h('tr', { class: 'diff-' + o.type },
+        h('td', { class: 'diff-no' }, o.type === 'add' ? '' : String(oldNo)),
+        h('td', { class: 'diff-no' }, o.type === 'del' ? '' : String(newNo)),
+        h('td', { class: 'diff-text' }, h('span', { class: 'diff-sign', 'aria-hidden': 'true' }, sign), o.text)));
+    });
+    skipRow();
+    return h('div', { class: 'wiki-diff-wrap' },
+      h('p', { class: 'diff-summary' }, (adds || dels)
+        ? [h('span', { class: 'diff-count-add' }, '＋' + adds + ' 行'), '・', h('span', { class: 'diff-count-del' }, '−' + dels + ' 行')]
+        : '変更はありません'),
+      (adds || dels) ? h('table', { class: 'wiki-diff' }, tbody) : null);
   };
 
   /**
@@ -113,7 +285,7 @@
         .catch(function () { return null; })
         .then(function (list) {
           if (!Array.isArray(list)) {
-            console.warn('pages/index.json を読めませんでした（node scripts/build-index.mjs で作れます）');
+            console.warn('pages/index.json を読めませんでした');
             return null;
           }
           return list;
@@ -338,7 +510,7 @@
       var allowed = u && (u.origin === location.origin || (u.protocol === 'https:' && u.host === skinHost && img.classList.contains('skin-face')));
       if (!allowed) {
         img.replaceWith(h('span', { class: 'external-image-blocked' },
-          '［外部の画像は表示できません。画像は X のポストを [[埋め込み:URL]] で貼ってください］'));
+          '［外部の画像は表示できません。画像は編集画面の「画像」ボタンでアップロードしてください］'));
         return;
       }
       img.setAttribute('loading', 'lazy');
@@ -670,7 +842,7 @@
         tip: o.exists ? 'このページを編集する' : 'このページを作成する',
       }));
       if (o.exists) {
-        rightTabs.appendChild(tab('履歴', Wiki.historyUrl(o.page), { id: 'ca-history', tip: 'GitHub で変更の履歴を見る', external: true }));
+        rightTabs.appendChild(tab('履歴', Wiki.historyUrl(o.page), { id: 'ca-history', tip: '変更の履歴を見る', selected: o.active === 'history' }));
       }
     }
 
@@ -683,12 +855,12 @@
     var searchButton = h('button', { type: 'submit', id: 'searchButton', class: 'searchButton', title: '検索' });
     searchButton.innerHTML = SEARCH_ICON + '<span class="visually-hidden">検索</span>';
 
+    // 右上：ログイン・自分の投稿・承認待ち（運営）・ログアウト。ログインの状態は、あとから入れる
+    var personal = h('ul', null, h('li', { id: 'pt-theme' }, themeButton()));
+    var account = h('ul');
+
     var head = h('div', { id: 'mw-head' },
-      h('nav', { id: 'p-personal', 'aria-label': '案内' },
-        h('ul', null,
-          h('li', { id: 'pt-anon' }, 'GitHub アカウントで編集を提案できます（承認制）'),
-          h('li', null, h('a', { href: Wiki.pageUrl(cfg.howtoPage) }, '投稿のしかた')),
-          h('li', { id: 'pt-theme' }, themeButton()))),
+      h('nav', { id: 'p-personal', 'aria-label': 'ログインと個人用メニュー' }, personal),
       h('div', { id: 'left-navigation' },
         h('nav', { id: 'p-namespaces', class: 'vectorTabs', 'aria-label': '名前空間' }, leftTabs)),
       h('div', { id: 'right-navigation' },
@@ -701,7 +873,7 @@
     if (o.page && !o.special) {
       toolItems.push({ text: o.exists ? 'このページを編集' : 'このページを作成', href: Wiki.editUrl(o.page), id: 't-edit' });
       if (o.exists) toolItems.push({ text: 'リンク元', href: './?special=backlinks&p=' + encodeURIComponent(o.page), id: 't-backlinks', tip: 'このページにリンクしているページ' });
-      if (o.exists) toolItems.push({ text: '変更履歴（GitHub）', href: Wiki.historyUrl(o.page), external: true, id: 't-history' });
+      if (o.exists) toolItems.push({ text: '変更履歴', href: Wiki.historyUrl(o.page), id: 't-history' });
     }
     toolItems.push({ text: '承認待ちの投稿', href: './?special=pending', id: 't-pulls', tip: 'まだ承認されていない投稿の一覧' });
     toolItems.push({ el: themeButton(), id: 't-theme' });
@@ -726,6 +898,8 @@
         { text: 'テストページ（練習用）', href: Wiki.pageUrl(cfg.testPage), id: 'n-test' },
         { text: '利用規約', href: Wiki.pageUrl(cfg.termsPage), id: 'n-terms' },
       ]),
+      h('nav', { id: 'p-account', class: 'portal', 'aria-labelledby': 'p-account-label' },
+        h('h3', { id: 'p-account-label' }, 'アカウント'), h('div', { class: 'body' }, account)),
       portal('p-tb', 'ツール', toolItems),
       (cfg.sidebarLinks && cfg.sidebarLinks.length)
         ? portal('p-links', 'リンク', cfg.sidebarLinks.map(function (l) { return { text: l.text, href: l.url, external: true }; }))
@@ -754,7 +928,7 @@
           '記事の文章は ', h('a', { href: cfg.contentLicense.url, rel: 'license noopener noreferrer', target: '_blank' }, cfg.contentLicense.name),
           ' のもとで利用できます。埋め込んだ X のポスト・YouTube の動画・スキンの画像は、それぞれの持ち主のものです。詳しくは「',
           h('a', { href: Wiki.pageUrl(cfg.licensePage) }, 'ライセンス'), '」を見てください。'),
-        h('li', null, 'この Wiki は GitHub アカウントがあれば誰でも編集を提案できます。投稿された内容は、管理者が確認してから公開されます。'),
+        h('li', null, 'この Wiki は Discord のアカウントがあれば、だれでも編集して投稿できます。投稿された内容は、運営が確認してから公開されます。'),
         h('li', null, '記事の内容は投稿者によるものです。最新の情報はゲーム内やサーバーのお知らせも確認してください。'),
         h('li', { id: 'footer-info-minecraft' }, 'Minecraft は Mojang Synergies AB の商標です。この Wiki は Mojang Studios・Microsoft の公式のものではなく、両社とは関係ありません。')),
       h('ul', { id: 'footer-places' },
@@ -764,7 +938,7 @@
         h('li', null, h('a', { href: Wiki.pageUrl(cfg.howtoPage) }, '投稿のしかた')),
         h('li', null, h('a', { href: Wiki.pageUrl(cfg.helpPage) }, 'Wikiの書き方')),
         h('li', null, h('a', { href: './?special=all' }, '全ページ一覧')),
-        h('li', null, h('a', { href: Wiki.repoUrl(), target: '_blank', rel: 'noopener noreferrer' }, 'GitHub リポジトリ'))));
+        h('li', null, h('a', { href: 'privacy-policy' }, 'プライバシーポリシー'))));
 
     body.append(
       h('a', { class: 'mw-jump-link', href: '#content' }, '本文へ移動'),
@@ -776,8 +950,39 @@
       overlay,
       footer);
 
+    fillAccount(personal, account);
+    if (Wiki.params().get('notice') === 'login-failed') {
+      contentSub.appendChild(Wiki.messageBox('warning', 'ログインできませんでした。もう一度「Discord でログイン」を押してください。', { class: 'login-notice' }));
+    }
+
     return { heading: heading, sub: contentSub, body: contentText, siteSub: siteSub };
   };
+
+  /** 右上と、スマホのメニューの「アカウント」に、ログインの状態に合わせた項目を入れる */
+  function fillAccount(personal, account) {
+    var themeItem = personal.querySelector('#pt-theme');
+    Wiki.me().then(function (me) {
+      function items(prefix) {
+        var list = [];
+        if (!me.user) {
+          list.push(h('li', { id: prefix + 'login' }, h('a', { href: Wiki.loginUrl(), class: 'login-link', title: '編集を投稿するには、Discord のアカウントでログインします' }, 'Discord でログイン')));
+          list.push(h('li', null, h('a', { href: Wiki.pageUrl(cfg.howtoPage) }, '投稿のしかた')));
+          return list;
+        }
+        list.push(h('li', { id: prefix + 'user' }, Wiki.userLabel(me.user)));
+        if (me.user.blocked) list.push(h('li', { class: 'pt-blocked' }, '投稿禁止中'));
+        list.push(h('li', null, h('a', { href: Wiki.contributionsUrl(me.user.id), id: prefix + 'mine' }, '自分の投稿')));
+        if (me.user.admin) {
+          var n = me.pendingCount || 0;
+          list.push(h('li', null, h('a', { href: './?special=pending', id: prefix + 'review', class: n ? 'has-pending' : null }, '承認待ち（' + n + '）')));
+        }
+        list.push(h('li', null, h('button', { type: 'button', class: 'link-button', id: prefix + 'logout', onclick: function () { Wiki.logout(); } }, 'ログアウト')));
+        return list;
+      }
+      items('pt-').forEach(function (li) { personal.insertBefore(li, themeItem); });
+      items('pa-').forEach(function (li) { account.appendChild(li); });
+    });
+  }
 
   /** お知らせの枠（type: info | warning | error | success） */
   Wiki.messageBox = function (type, children, attrs) {

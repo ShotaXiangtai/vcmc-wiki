@@ -1,6 +1,5 @@
 // 編集画面：edit.html?p=ページ名（ページ名なし＝新規作成）
-// Wiki で書いてプレビューしたあと、本文をコピーして GitHub の編集画面に貼り付け、
-// 投稿者自身の GitHub アカウントでプルリクエストを作ってもらう。
+// Wiki で書いてプレビューし、Discord でログインして「投稿する」を押す。運営が承認すると公開される（運営の投稿はすぐ公開）。
 (function () {
   'use strict';
 
@@ -14,8 +13,12 @@
   var indexList = null;
   indexPromise.then(function (list) { indexList = list; });
 
+  // 一覧に無いページは取りに行かない（404 を出さないため）。版の番号（rev）は、投稿のときに「どの版を直したか」として送る
   var loadPage = (requested && !R.checkTitle(requested))
-    ? Wiki.fetchPageIfListed(requested).then(function (src) { return { src: src }; }, function (err) { return { error: err }; })
+    ? indexPromise.then(function (list) {
+      if (list && !list.some(function (p) { return p.title === requested; })) return { src: null };
+      return Wiki.fetchPageInfo(requested).then(function (info) { return info ? info : { src: null }; });
+    }).catch(function (err) { return { error: err }; })
     : Promise.resolve({ src: null });
 
   loadPage.then(function (r) {
@@ -29,7 +32,7 @@
       ]));
       return;
     }
-    buildEditor(r.src != null, r.src);
+    buildEditor(r.src != null, r.src, r.rev || null);
   });
 
   // 新しいページのひな形（[[カテゴリ:...]] 付き）
@@ -149,7 +152,7 @@
     return null;
   }
 
-  function buildEditor(exists, original) {
+  function buildEditor(exists, original, baseRev) {
     var hasTitle = !!requested;
     var ui = hasTitle
       ? Wiki.layout({ page: requested, exists: exists, active: 'edit' })
@@ -193,7 +196,8 @@
       { label: '外部リンク', title: '外部サイトへのリンク [文字](URL)', run: externalLink },
       { label: 'コード', title: 'コード（複数行なら ``` で囲む）', run: code },
       { label: '表', title: '表を挿入', run: table },
-      { label: 'X・YouTube', title: '画像は X のポスト、動画は YouTube の URL を [[埋め込み:URL]] で貼る（「画像のルール」を見てください）', run: embed },
+      { label: '画像', title: '画像をアップロードして貼る（自分で撮ったスクショ・自分で作った画像だけ。「画像のルール」を見てください）', run: pickImage },
+      { label: 'X・YouTube', title: 'X のポスト・YouTube の動画を [[埋め込み:URL]] で貼る（「画像のルール」を見てください）', run: embed },
       { label: 'スキン', title: 'プレイヤーのスキンの顔 [[スキン:MCID]]', run: function () { wrap('[[スキン:', ']]', 'MCID'); } },
     ];
     var toolbar = h('div', { class: 'wikiEditor-toolbar', role: 'toolbar', 'aria-label': '書式' },
@@ -213,47 +217,45 @@
         return h('button', { type: 'button', class: 'tool-button template-button', title: '「' + name + '」の型を入れる', onclick: function () { applyTemplate(name); } }, name);
       }));
     var draftStatus = h('span', { id: 'draft-status', class: 'draft-status', 'aria-live': 'polite' });
+    var uploadStatus = h('div', { id: 'upload-status', class: 'upload-status', 'aria-live': 'polite' });
+    var fileInput = h('input', { type: 'file', id: 'image-file', accept: 'image/png,image/jpeg,image/webp,image/avif,image/gif', hidden: true });
     var draftBox = h('div', { id: 'draft-box' });
     var editPane = h('div', { id: 'edit-pane', role: 'tabpanel', 'aria-labelledby': 'tab-edit' },
-      templateBar, toolbar, textarea, h('div', { class: 'edit-meta' }, draftStatus, counter));
+      templateBar, toolbar, fileInput, uploadStatus, textarea, h('div', { class: 'edit-meta' }, draftStatus, counter));
     var previewPane = h('div', { id: 'preview-pane', role: 'tabpanel', 'aria-labelledby': 'tab-preview', hidden: true },
       Wiki.messageBox('warning', 'これはプレビューです。まだ投稿されていません。', { class: 'previewnote' }),
       previewHeading, previewBody);
 
-    // ---- 投稿の手順 -----------------------------------------------------------
-    var copyButton = h('button', { type: 'button', id: 'copy-button', class: 'mw-ui-button mw-ui-progressive' }, '① 本文をコピーする');
-    var copyStatus = h('span', { id: 'copy-status', class: 'copy-status', 'aria-live': 'polite' });
-    var githubLink = h('a', {
-      id: 'github-link', class: 'mw-ui-button github-link', target: '_blank', rel: 'noopener noreferrer',
-      href: Wiki.githubEditUrl(currentTitleSafe(), exists),
-    }, '② GitHub の編集画面を開く');
+    // ---- 投稿する ---------------------------------------------------------------
+    var summaryInput = h('input', {
+      type: 'text', id: 'wpSummary', name: 'summary', maxlength: R.SUMMARY_MAX_CHARS, autocomplete: 'off',
+      placeholder: '例：村人の交易の表を足した', 'aria-describedby': 'summary-hint',
+    });
+    var agreeBox = h('input', { type: 'checkbox', id: 'wpAgree', name: 'agree' });
+    var submitButton = h('button', { type: 'button', id: 'submit-button', class: 'mw-ui-button mw-ui-progressive' }, '投稿する');
+    var loginBox = h('div', { id: 'login-box' });
     var result = h('div', { id: 'submit-result', 'aria-live': 'polite' });
     var cancelLink = h('a', { href: hasTitle ? Wiki.pageUrl(requested) : './', id: 'mw-editform-cancel' }, 'キャンセル');
-
-    var pasteStep = exists
-      ? ['GitHub の画面で、本文を全部選んで（Ctrl+A）貼り付け（Ctrl+V）、右上の緑のボタン「', h('b', null, 'Commit changes...'), '」→「', h('b', null, 'Propose changes'), '」を押す']
-      : ['GitHub の画面で、本文の欄に貼り付け（Ctrl+V）、右上の緑のボタン「', h('b', null, 'Commit changes...'), '」→「', h('b', null, 'Propose changes'), '」を押す'];
 
     var licenseLink = h('a', { href: cfg.contentLicense.url, target: '_blank', rel: 'license noopener noreferrer' }, cfg.contentLicense.name);
     var termsLink = h('a', { href: Wiki.pageUrl(cfg.termsPage), target: '_blank' }, '利用規約');
 
     var steps = h('section', { class: 'editOptions submit-steps', id: 'submit-steps', 'aria-labelledby': 'submit-steps-title' },
-      h('h2', { id: 'submit-steps-title', class: 'submit-steps-title' }, 'GitHub で投稿する'),
-      h('p', { class: 'submit-steps-lead' },
-        '投稿には ', h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, 'GitHub アカウント（無料）'),
-        ' が必要です。書き終わったら、次の順に進めてください。'),
-      h('ol', { class: 'submit-steps-list' },
-        h('li', null, copyButton, ' ', copyStatus),
-        h('li', null, githubLink, ' ', h('span', { class: 'step-note' }, '新しいタブで開きます。初めてのときは「Fork this repository」を押します')),
-        h('li', null, pasteStep),
-        h('li', null, '「', h('b', null, 'Create pull request'), '」を押し、説明欄の確認項目の [ ] を [x] に変えて、もう一度「', h('b', null, 'Create pull request'), '」を押す')),
+      h('h2', { id: 'submit-steps-title', class: 'submit-steps-title' }, '投稿する'),
+      loginBox,
+      h('div', { class: 'edit-field' },
+        h('label', { for: 'wpSummary' }, '編集の要約'),
+        summaryInput,
+        h('div', { id: 'summary-hint', class: 'field-hint' }, '何を変えたかを短く書くと、運営が確認しやすくなります（' + R.SUMMARY_MAX_CHARS + '文字まで。書かなくてもかまいません）')),
+      h('div', { class: 'edit-agree' },
+        agreeBox, ' ',
+        h('label', { for: 'wpAgree' }, termsLink, 'に同意し、投稿する文章が ', licenseLink,
+          ' で公開されることと、他人の文章や画像を勝手に使っていないことを確認しました（',
+          h('a', { href: Wiki.pageUrl(cfg.termsEasyPage), target: '_blank' }, 'かんたん版'), '）')),
+      h('div', { class: 'editButtons' }, submitButton, ' ', cancelLink),
       result,
       h('p', { class: 'edit-legal' },
-        '投稿すると、', termsLink, 'に同意し、投稿した内容が ', licenseLink,
-        ' で公開されることに同意したものとみなします（むずかしい文章が苦手な人は ',
-        h('a', { href: Wiki.pageUrl(cfg.termsEasyPage), target: '_blank' }, '利用規約のかんたん版'), '）。',
-        '管理者が確認して承認すると、このページに反映されます。'),
-      h('div', { class: 'editButtons' }, cancelLink));
+        '投稿すると、あなたの Discord の表示名が「だれが書いたか」として履歴に残ります。運営が確認して承認すると、このページに反映されます。'));
 
     // ---- 画像付きの詳しい手順（「投稿のしかた」ページを読み込んで表示） ---------------
     var guideBody = h('div', { id: 'howto-body', class: 'mw-body-content howto-body' }, h('p', { class: 'preview-empty' }, '読み込み中…'));
@@ -264,11 +266,8 @@
     guide.addEventListener('toggle', function () { store('wiki-howto-closed', guide.open ? null : '1'); });
 
     var form = h('form', { id: 'editform', novalidate: true },
-      /OWNER\/REPO/.test(cfg.repo)
-        ? Wiki.messageBox('warning', '管理者向け：js/config.js の repo がまだ設定されていません。', { class: 'config-warning' })
-        : null,
       Wiki.messageBox('info', [
-        'GitHub アカウントがあれば誰でも編集を提案できます。ここで書いてプレビューしたあと、下の手順で GitHub から投稿してください。',
+        'Discord のアカウントがあれば、だれでも編集して投稿できます。ここで書いてプレビューしたあと、下の「投稿する」を押してください。運営が確認してから公開されます。',
         '書き方は ', h('a', { href: Wiki.pageUrl(cfg.helpPage), target: '_blank' }, 'Wikiの書き方'),
         '（', h('a', { href: Wiki.pageUrl(cfg.helpEasyPage), target: '_blank' }, 'かんたん版'), '）を見てください。',
       ], { class: 'editnotice' }),
@@ -332,11 +331,14 @@
         updateCounter();
         updateHeading();
         updateTitleHint();
-        githubLink.href = Wiki.githubEditUrl(currentTitleSafe(), exists);
         markChanged();
         draftBox.replaceChildren();
         draftStatus.textContent = '下書きを戻しました';
       });
+      // ログインから戻ってきたときは、聞かずに下書きを戻す
+      var back = null;
+      try { back = window.sessionStorage.getItem('wiki-login-draft'); window.sessionStorage.removeItem('wiki-login-draft'); } catch (e) { back = null; }
+      if (back === DRAFT_KEY) useButton.click();
       dropButton.addEventListener('click', function () {
         discardDraft();
         draftBox.replaceChildren();
@@ -359,8 +361,24 @@
     });
 
     // ---- 状態 -----------------------------------------------------------------
-    var copied = false; // 今の本文をコピーしたか
-    var handedOff = false; // GitHub の画面を開いたか（このあとは離れるときの確認を出さない）
+    var handedOff = false; // 投稿したか・ログインの画面へ行くところか（このあとは離れるときの確認を出さない）
+    var meUser = null;
+    Wiki.me().then(function (me) {
+      meUser = me.user;
+      if (!meUser) {
+        submitButton.textContent = 'Discord でログインして投稿する';
+        loginBox.replaceChildren(Wiki.messageBox('info', [
+          '投稿するには、Discord のアカウントでログインします。書いた内容は、このブラウザに下書きとして残るので、ログインしてから続けられます。',
+        ]));
+      } else if (meUser.blocked) {
+        submitButton.disabled = true;
+        loginBox.replaceChildren(Wiki.messageBox('error', '投稿が禁止されています' + (meUser.blockedReason ? '（理由：' + meUser.blockedReason + '）' : '') + '。わからないことは公式 Discord で運営に相談してください。'));
+      } else {
+        loginBox.replaceChildren(h('p', { class: 'login-as' }, Wiki.userLabel(meUser), ' としてログインしています。',
+          meUser.admin ? ' 運営なので、投稿するとすぐ公開されます。' : ''));
+        if (meUser.admin) submitButton.textContent = '保存する（すぐ公開）';
+      }
+    });
     var initialTitle = titleInput.value;
     var initialContent = textarea.value;
     function isDirty() {
@@ -383,27 +401,21 @@
       scheduleSave();
       updateHeading();
       updateTitleHint();
-      githubLink.href = Wiki.githubEditUrl(currentTitleSafe(), exists);
       markChanged();
     });
     tabEdit.addEventListener('click', function () { showTab('edit'); });
     tabPreview.addEventListener('click', function () { showTab('preview'); });
     form.addEventListener('submit', function (e) { e.preventDefault(); });
-    copyButton.addEventListener('click', copyContent);
-    githubLink.addEventListener('click', openGitHub);
-
-    function currentTitleSafe() {
-      var t = exists ? requested : Wiki.normalizeTitle(titleInput ? titleInput.value : requested);
-      return t || 'ページ名';
-    }
+    submitButton.addEventListener('click', submit);
+    fileInput.addEventListener('change', function () {
+      var f = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (f) uploadImage(f);
+    });
 
     function markChanged() {
-      if (copied) {
-        copied = false;
-        copyStatus.textContent = '本文が変わりました。もう一度コピーしてください。';
-        copyStatus.classList.remove('done');
-      }
       handedOff = false;
+      if (meUser && !meUser.blocked) submitButton.disabled = false;
     }
 
     function showTab(which) {
@@ -541,7 +553,7 @@
       replaceRange(s, textarea.selectionEnd, lead + tpl);
     }
 
-    // ---- 投稿（コピー → GitHub を開く） ------------------------------------------
+    // ---- 投稿 -----------------------------------------------------------------
     function showResult(type, children) {
       result.replaceChildren(Wiki.messageBox(type, children));
     }
@@ -577,65 +589,134 @@
       return c && c.charAt(c.length - 1) !== '\n' ? c + '\n' : c;
     }
 
-    function legacyCopy(text) {
-      var helper = h('textarea', { class: 'clipboard-helper', readonly: true, 'aria-hidden': 'true', tabindex: '-1' });
-      helper.value = text;
-      document.body.appendChild(helper);
-      helper.select();
-      var ok = false;
-      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-      helper.remove();
-      return ok;
-    }
-
-    function copyContent() {
-      var p = problem();
-      if (p) {
-        showResult('error', p);
+    function submit() {
+      if (!meUser) {
+        // 下書きを残して、ログインの画面へ。戻ってきたら下書きを自動で戻す
+        writeDraft();
+        try { window.sessionStorage.setItem('wiki-login-draft', DRAFT_KEY); } catch (e) { /* 戻ったときに「下書きを使う」を押してもらう */ }
+        handedOff = true;
+        location.href = Wiki.loginUrl();
         return;
       }
-      var text = currentContent();
-      var copying = (navigator.clipboard && window.isSecureContext)
-        ? navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); })
-        : Promise.resolve(legacyCopy(text));
-      copying.then(function (ok) {
-        if (ok) {
-          copied = true;
-          copyStatus.textContent = '✔ コピーしました';
-          copyStatus.classList.add('done');
-          showResult('success', ['本文をコピーしました。次に「', h('b', null, '② GitHub の編集画面を開く'), '」を押してください。']);
+      var p = problem();
+      if (p) { showResult('error', p); return; }
+      if (!agreeBox.checked) {
+        showResult('error', '「利用規約に同意し…」にチェックを入れてください。');
+        agreeBox.focus();
+        return;
+      }
+      var title = currentTitle();
+      submitButton.disabled = true;
+      showResult('info', '送っています…');
+      Wiki.api('/api/edits', {
+        title: title, body: currentContent(), summary: summaryInput.value,
+        baseRev: baseRev, newPage: !exists, agree: true,
+      }).then(function (res) {
+        handedOff = true;
+        clearTimeout(saveTimer);
+        discardDraft();
+        draftStatus.textContent = '';
+        if (res.status === 'approved') {
+          location.href = Wiki.pageUrl(title);
           return;
         }
-        // 自動でコピーできないブラウザ：本文を選択して、手でコピーしてもらう
-        showTab('edit');
-        textarea.focus();
-        textarea.select();
-        copied = true;
-        copyStatus.textContent = '';
-        showResult('warning', '自動でコピーできませんでした。本文を選択した状態にしたので、Ctrl+C（スマホは長押し →「コピー」）でコピーしてから、②に進んでください。');
+        showResult('success', [
+          h('p', null, h('b', null, res.replaced
+            ? '承認待ちだった投稿を、新しい内容に置き換えました。'
+            : '投稿しました。運営が確認して承認すると、このページに反映されます。')),
+          h('p', null, h('a', { href: Wiki.revisionUrl(res.id) }, '投稿した内容を見る'), '・',
+            h('a', { href: Wiki.contributionsUrl(meUser.id) }, '自分の投稿'), '・',
+            h('a', { href: exists ? Wiki.pageUrl(title) : './' }, exists ? 'ページに戻る' : 'メインページへ')),
+          h('p', { class: 'step-note' }, '承認される前なら、このまま書き直して、もう一度投稿できます（前の投稿が置き換わります）。'),
+        ]);
+      }, function (e) {
+        submitButton.disabled = false;
+        if (e.status === 401) {
+          meUser = null;
+          submitButton.textContent = 'Discord でログインして投稿する';
+          showResult('error', 'ログインが切れました。もう一度ログインしてください（書いた内容は下書きに残ります）。');
+          return;
+        }
+        showResult('error', e.message);
       });
     }
 
-    function openGitHub(e) {
-      var p = problem();
-      if (p) {
-        e.preventDefault();
-        showResult('error', p);
+    // ---- 画像のアップロード -------------------------------------------------------
+    var MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+    var MAX_IMAGE_SIDE = 1600;
+
+    function setUploadStatus(text, isError) {
+      uploadStatus.textContent = text;
+      uploadStatus.classList.toggle('error', !!isError);
+    }
+
+    function pickImage() {
+      if (!meUser) {
+        setUploadStatus('画像を上げるには、Discord でログインしてください（下の「Discord でログインして投稿する」から）。', true);
         return;
       }
-      if (!copied) {
-        e.preventDefault();
-        showResult('error', '先に「① 本文をコピーする」を押してください。');
+      if (meUser.blocked) {
+        setUploadStatus('投稿が禁止されているため、画像を上げられません。', true);
         return;
       }
-      githubLink.href = Wiki.githubEditUrl(currentTitle(), exists);
-      handedOff = true;
-      showResult('success', [
-        h('p', null, h('b', null, 'GitHub の画面を新しいタブで開きました。')),
-        h('p', null, '貼り付けて「Commit changes...」→「Propose changes」→「Create pull request」と進めてください。',
-          '管理者が確認して承認すると公開されます。'),
-        h('p', null, '提案した内容は ', h('a', { href: Wiki.pullsUrl(), target: '_blank', rel: 'noopener noreferrer' }, '承認待ちの投稿（GitHub）'), ' で確認できます。'),
-      ]);
+      fileInput.click();
+    }
+
+    function encodeCanvas(canvas, type, quality) {
+      return new Promise(function (resolve) { canvas.toBlob(function (b) { resolve(b); }, type, quality); });
+    }
+
+    /** 大きい画像を縮め、AVIF（使えなければ WebP）にする。撮った場所などの情報もここで消える。GIF はそのまま */
+    function prepareImage(file) {
+      if (file.type === 'image/gif') return Promise.resolve(file);
+      if (!/^image\/(png|jpeg|webp|avif)$/.test(file.type)) return Promise.reject(new Error('使える画像は PNG・JPEG・WebP・AVIF・GIF です。'));
+      if (!window.createImageBitmap) return Promise.resolve(file);
+      return createImageBitmap(file).then(function (bmp) {
+        var scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bmp.width, bmp.height));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bmp.width * scale));
+        canvas.height = Math.max(1, Math.round(bmp.height * scale));
+        canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        if (bmp.close) bmp.close();
+        return encodeCanvas(canvas, 'image/avif', 0.6).then(function (b) {
+          return b && b.type === 'image/avif' ? b : encodeCanvas(canvas, 'image/webp', 0.86);
+        }).then(function (b) {
+          return b && b.type === 'image/webp' ? b : encodeCanvas(canvas, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.88);
+        });
+      }, function () {
+        throw new Error('画像を読み込めませんでした。別の画像で試してください。');
+      });
+    }
+
+    function uploadImage(file) {
+      setUploadStatus('画像を準備しています…');
+      prepareImage(file).then(function (blob) {
+        if (!blob || blob.size > MAX_IMAGE_BYTES) throw new Error('画像が大きすぎます（' + (MAX_IMAGE_BYTES / 1024 / 1024) + 'MB まで）。');
+        setUploadStatus('画像を上げています…');
+        return fetch('/api/images', {
+          method: 'POST', credentials: 'same-origin', body: blob,
+          headers: { 'Content-Type': blob.type || 'application/octet-stream', 'X-Wiki-Upload': '1', 'X-File-Name': encodeURIComponent(String(file.name || '').slice(0, 80)) },
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (!res.ok) throw new Error(data.error || '画像を上げられませんでした（' + res.status + '）。');
+            return data;
+          });
+        });
+      }).then(function (data) {
+        var alt = String(file.name || '').replace(/\.[^.]+$/, '').replace(/[[\]()]/g, '').trim() || '画像の説明';
+        var s0 = textarea.selectionStart;
+        var e0 = textarea.selectionEnd;
+        var v = textarea.value;
+        var before = (s0 > 0 && v.charAt(s0 - 1) !== '\n') ? '\n\n' : '';
+        replaceRange(s0, e0, before + '![' + alt + '](' + data.url + ')\n');
+        var altStart = s0 + before.length + 2;
+        textarea.setSelectionRange(altStart, altStart + alt.length);
+        setUploadStatus(data.status === 'approved'
+          ? '画像を貼りました。選ばれている文字を、何が写っているかの説明に書き換えてください。'
+          : '画像を貼りました（運営が投稿を承認するまで、自分と運営にだけ見えます）。選ばれている文字を、何が写っているかの説明に書き換えてください。');
+      }).catch(function (e) {
+        setUploadStatus(e.message || '画像を上げられませんでした。', true);
+      });
     }
   }
 })();

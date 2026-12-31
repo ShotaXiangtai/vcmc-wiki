@@ -1,15 +1,11 @@
 # 依存パッケージ（npm install で入る）
 node_modules/
 
-# build-index.mjs が作る一覧（公開時に GitHub Actions が作る）
-site/pages/index.json
-site/pages/search.json
+# 移行の道具（scripts/import-pages.mjs）が作る SQL
+migration/seed.sql
 
-# build-static.mjs が作る、検索エンジンと AI 向けのファイル（公開時に GitHub Actions が作る）
-site/_prerender/
-site/sitemap.xml
-site/llms.txt
-site/llms-full.txt
+# 手元で試すときだけの設定（DEV_LOGIN など）。本番の秘密の値は Cloudflare の Secret に入れる
+.dev.vars
 
 # 秘密の値を書いたファイルを置かないための保険
 .env

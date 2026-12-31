@@ -8,8 +8,12 @@ const readClipboard = (page) => page.evaluate(() => navigator.clipboard.readText
 async function setup(page, context) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
-  if (context) await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8000' });
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    if (/status of 404/.test(m.text()) && m.location().url === page.url()) return; // 記事が無いページそのものの 404
+    errors.push(`console: ${m.text()}`);
+  });
+  if (context) await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8787' });
   return { errors };
 }
 
@@ -25,6 +29,7 @@ test.describe('最終更新と最近の更新', () => {
     const items = page.locator('ul.recent-list li');
     expect(await items.count()).toBeGreaterThanOrEqual(14);
     await expect(items.first().locator('a').first()).toHaveAttribute('href', /\?p=/);
+    await expect(items.first().locator('a', { hasText: '差分' })).toHaveAttribute('href', /\?special=revision&id=\d+/);
     await page.screenshot({ path: `${SHOTS}/30-recent.png`, fullPage: true });
     expect(errors).toEqual([]);
   });
@@ -75,31 +80,27 @@ test.describe('全文検索と承認待ち', () => {
     expect(errors).toEqual([]);
   });
 
-  test('承認待ちの投稿を GitHub から読んで並べる（失敗したら GitHub へのリンク）', async ({ page }) => {
+  test('承認待ちの投稿：だれでも一覧は見られるが、中身は書いた本人と運営だけ', async ({ page, browser }) => {
     const { errors } = await setup(page);
-    let fail = false;
-    await page.route('https://api.github.com/repos/**', (route) => {
-      if (fail) return route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"rate limit"}' });
-      return route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify([
-          { number: 12, title: '[編集] はじめかた', html_url: 'https://github.com/ShotaXiangtai/vcmc-wiki/pull/12', user: { login: 'steve' }, created_at: '2026-11-18T03:00:00Z' },
-          { number: 11, title: 'Create 村人の取引.md', html_url: 'https://github.com/ShotaXiangtai/vcmc-wiki/pull/11', user: { login: 'alex' }, created_at: '2026-11-17T10:00:00Z' },
-        ]),
-      });
-    });
+    const title = `承認待ち${Date.now().toString(36)}`;
+    // 投稿する人
+    const writer = await browser.newContext();
+    const w = await writer.newPage();
+    await w.goto(`/auth/dev-login?id=pw${Date.now()}&name=${enc('まつひと')}&return=${enc(`/edit.html?p=${title}`)}`);
+    await w.locator('#wpTextbox1').fill('ないしょの本文\n');
+    await w.locator('#wpAgree').check();
+    await w.locator('#submit-button').click();
+    await expect(w.locator('#submit-result .mw-message-box-success')).toBeVisible();
+    await writer.close();
+
     await page.goto('/');
     await page.locator('#t-pulls a').click();
     await expect(page.locator('#firstHeading')).toHaveText('承認待ちの投稿');
-    await expect(page.locator('.pending-list li')).toHaveCount(2);
-    await expect(page.locator('.pending-list li').first()).toContainText('#12・steve');
-    await expect(page.locator('.pending-list a').first()).toHaveAttribute('href', 'https://github.com/ShotaXiangtai/vcmc-wiki/pull/12');
+    const row = page.locator('.pending-list li', { hasText: title });
+    await expect(row).toContainText('まつひと');
+    await expect(row.locator('a', { hasText: '中身を見る' })).toHaveCount(0);
     await page.screenshot({ path: `${SHOTS}/32-pending.png` });
-
-    fail = true;
-    await page.reload();
-    await expect(page.locator('.pending-box .mw-message-box-warning')).toContainText('読み込めませんでした');
-    expect(errors.filter((e) => !/status of 403/.test(e))).toEqual([]);
+    expect(errors).toEqual([]);
   });
 });
 
@@ -164,7 +165,11 @@ test.describe('ダークモード', () => {
     await page.goto('/');
     const toggle = page.locator('#pt-theme .theme-toggle');
     await expect(toggle).toHaveText('🌓 表示：自動');
-    const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('#content')).backgroundColor);
+    // 画面の枠（#content）は view.js があとから作るので、できるまで待ってから色を見る
+    const bg = async () => {
+      await expect(page.locator('#content')).toBeVisible();
+      return page.evaluate(() => getComputedStyle(document.querySelector('#content')).backgroundColor);
+    };
     expect(await bg()).toBe('rgb(255, 255, 255)');
     await toggle.click();
     await expect(toggle).toHaveText('☀ 表示：ライト');

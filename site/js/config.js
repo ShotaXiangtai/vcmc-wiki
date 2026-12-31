@@ -30,8 +30,4 @@ window.WIKI_CONFIG = {
     { text: '公式サイト', url: 'https://www.vcmc.jp/' },
     { text: '公式 Discord', url: 'https://discord.vcmc.jp' },
   ],
-  // 記事を置いている GitHub のリポジトリ（owner/repo）。編集の提案先と「履歴」タブに使う
-  repo: 'ShotaXiangtai/vcmc-wiki',
-  // 公開に使うブランチ
-  branch: 'main',
 };

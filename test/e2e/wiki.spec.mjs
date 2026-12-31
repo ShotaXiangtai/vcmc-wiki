@@ -1,28 +1,37 @@
-// サイトの画面テスト。GitHub へのアクセスはモックする（外部には接続しない）。
+// サイトの画面テスト。手元の Worker（npm run dev。.dev.vars に DEV_LOGIN=1）に対して動かす。
+// ログインは Discord の代わりに /auth/dev-login を使う。外部のサービスには接続しない。
 // スクリーンショットは test-results/screenshots/ に保存する。
-import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
 const SHOTS = 'test-results/screenshots';
-const REPO = 'https://github.com/ShotaXiangtai/vcmc-wiki';
 const enc = encodeURIComponent;
-/** 記事の数（webServer が先に作る site/pages/index.json から。記事が増えてもテストを直さなくてよいように） */
-const pageCount = () => JSON.parse(readFileSync('site/pages/index.json', 'utf8')).length;
+/** 記事の数（サーバーの記事の一覧から。記事が増えてもテストを直さなくてよいように） */
+const pageCount = (page) => page.evaluate(() => fetch('/pages/index.json', { cache: 'no-store' }).then((r) => r.json()).then((l) => l.length));
+/** 実行ごとにちがう名前（同じデータベースで何度テストしてもぶつからないように） */
+const uniq = (s) => `${s}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
+
+/** 手元だけのログイン（Discord の代わり）。そのまま return の画面を開く */
+async function login(page, { id = uniq('u'), name = 'テストさん', verified = false, admin = false } = {}, returnTo = '/') {
+  const uid = admin ? 'dev-admin' : id;
+  await page.goto(`/auth/dev-login?id=${enc(uid)}&name=${enc(name)}${verified ? '&verified=1' : ''}&return=${enc(returnTo)}`);
+  return uid;
+}
 
 /** クリップボードの中身（Windows は改行が CRLF になるので LF にそろえる） */
 const readClipboard = (page) => page.evaluate(() => navigator.clipboard.readText()).then((t) => t.split(String.fromCharCode(13)).join(''));
 
-/** 共通の準備：エラーの記録、GitHub へのアクセスのモック、クリップボードの許可 */
+/** 共通の準備：エラーの記録、クリップボードの許可 */
 async function setup(page, context) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+    if (m.type() !== 'error') return;
+    // 記事が無いページは、検索エンジンのために 404 で返す。その「ページそのものの 404」だけは数えない
+    if (/status of 404/.test(m.text()) && m.location().url === page.url()) return;
+    errors.push(`console: ${m.text()}`);
   });
   if (context) {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8000' });
-    await context.route('https://github.com/**', (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>GitHub（モック）</title><p>GitHub のモック</p>' }));
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8787' });
   }
   return { errors };
 }
@@ -37,8 +46,8 @@ test.describe('閲覧', () => {
     await expect(page.locator('#p-logo .logo-name')).toHaveText('VoiceMC Wiki');
     await expect(page.locator('#ca-view')).toHaveClass(/selected/);
     await expect(page.locator('#ca-edit a')).toHaveAttribute('href', `edit.html?p=${enc('メインページ')}`);
-    await expect(page.locator('#ca-history a')).toHaveAttribute(
-      'href', `${REPO}/commits/main/site/pages/${enc('メインページ')}.md`);
+    await expect(page.locator('#ca-history a')).toHaveAttribute('href', `./?special=history&p=${enc('メインページ')}`);
+    await expect(page.locator('#pt-login a')).toHaveText('Discord でログイン');
     await expect(page.locator('#mw-content-text table.wikitable')).toBeVisible();
 
     // 見た目：h1 の下線、明朝系の見出し、青いリンク、本文の箱の左の青い線
@@ -93,7 +102,7 @@ test.describe('閲覧', () => {
     expect(await red.evaluate((a) => getComputedStyle(a).color)).toBe('rgb(186, 0, 0)');
 
     await red.click();
-    await expect(page).toHaveURL(/edit\.html\?p=/);
+    await expect(page).toHaveURL(/edit(\.html)?\?p=/);
     await expect(page.locator('#firstHeading')).toHaveText('「まだ無いページ」を作成中');
     await expect(page.locator('#wpTitle')).toHaveValue('まだ無いページ');
     await expect(page.locator('#wpTitle')).not.toHaveAttribute('readonly', '');
@@ -156,7 +165,7 @@ test.describe('閲覧', () => {
     const { errors } = await setup(page);
     await page.goto('/?special=all');
     await expect(page.locator('#firstHeading')).toHaveText('全ページ一覧');
-    await expect(page.locator('.mw-allpages-chunk li')).toHaveCount(pageCount());
+    await expect(page.locator('.mw-allpages-chunk li')).toHaveCount(await pageCount(page));
 
     await page.locator('#searchInput').fill('サーバー');
     await page.locator('#searchInput').press('Enter');
@@ -188,7 +197,7 @@ test.describe('閲覧', () => {
     await expect(page.locator('#mw-content-text a[href*="legalcode.ja"]')).toHaveAttribute('rel', /noopener/);
     await page.goto(`/?p=${enc('投稿のしかた')}`);
     const imgs = page.locator('#mw-content-text img');
-    await expect(imgs).toHaveCount(6);
+    await expect(imgs).toHaveCount(2);
     for (const img of await imgs.all()) {
       await img.scrollIntoViewIfNeeded();
       await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
@@ -212,7 +221,7 @@ test.describe('404 とかくしゲーム', () => {
     await expect(page.locator('.notfound-hint')).toContainText('404 をよく見ると');
     await page.screenshot({ path: `${SHOTS}/17-404.png`, fullPage: true });
     await page.locator('.notfound a', { hasText: 'メインページへ行く' }).click();
-    await expect(page).toHaveURL('http://localhost:8000/');
+    await expect(page).toHaveURL('http://localhost:8787/');
     await expect(page.locator('#firstHeading')).toHaveText('メインページ');
     expect(only404(errors)).toEqual([]);
   });
@@ -375,7 +384,7 @@ test.describe('404 とかくしゲーム', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/?p=${enc('まだ無いページ')}`);
     await page.locator('a.secret-games-link').click();
-    await expect(page).toHaveURL(/404.html#games$/);
+    await expect(page).toHaveURL(/\/404(\.html)?#games$/);
     await expect(page.locator('#secret-games')).toBeVisible();
     await page.locator('#game-memory').click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -424,9 +433,9 @@ test.describe('かんたん版', () => {
   const PAIRS = [
     ['利用規約', '利用規約（かんたん版）', 'みんなで仲よく'],
     ['ライセンス', 'ライセンス（かんたん版）', 'だれでも自由に使っていいよ'],
-    ['画像のルール', '画像のルール（かんたん版）', '人の絵を勝手に使わない'],
+    ['画像のルール', '画像のルール（かんたん版）', '人の絵や画像を勝手に使わない'],
     ['Wikiの書き方', 'Wikiの書き方（かんたん版）', 'ふつうに文章を書けば OK'],
-    ['投稿のしかた', '投稿のしかた（かんたん版）', 'ボタンを押すだけ'],
+    ['投稿のしかた', '投稿のしかた（かんたん版）', '「投稿する」を押すだけ'],
   ];
 
   test('正式版の一番上から、それぞれのかんたん版に行ける', async ({ page, context }) => {
@@ -459,7 +468,7 @@ test.describe('かんたん版', () => {
 
     await page.goto(`/?p=${enc('投稿のしかた（かんたん版）')}`);
     const imgs = page.locator('#mw-content-text img');
-    await expect(imgs).toHaveCount(3);
+    await expect(imgs).toHaveCount(1);
     for (const img of await imgs.all()) {
       await img.scrollIntoViewIfNeeded();
       await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
@@ -467,7 +476,7 @@ test.describe('かんたん版', () => {
     await page.screenshot({ path: `${SHOTS}/15-howto-easy.png`, fullPage: true });
 
     await page.goto('/edit.html');
-    await expect(page.locator('.edit-legal a', { hasText: '利用規約のかんたん版' })).toHaveAttribute('href', `./?p=${enc('利用規約（かんたん版）')}`);
+    await expect(page.locator('.edit-agree a', { hasText: 'かんたん版' })).toHaveAttribute('href', `./?p=${enc('利用規約（かんたん版）')}`);
     await expect(page.locator('.editnotice a', { hasText: 'かんたん版' })).toHaveAttribute('href', `./?p=${enc('Wikiの書き方（かんたん版）')}`);
     expect(errors).toEqual([]);
   });
@@ -565,9 +574,9 @@ test.describe('埋め込み（X・YouTube）とスキン', () => {
     await expect(page.locator('#wikiPreview .wiki-embed-load')).toBeEnabled();
   });
 
-  test('書式ボタンで埋め込みとスキンを入れられ、おかしな URL や外部の画像はコピーの前に止める', async ({ page, context }) => {
+  test('書式ボタンで埋め込みとスキンを入れられ、おかしな URL や外部の画像は投稿の前に止める', async ({ page, context }) => {
     await setup(page, context);
-    await page.goto('/edit.html');
+    await login(page, {}, '/edit.html');
     await page.locator('#wpTitle').fill('ボタンのテスト');
     const ta = page.locator('#wpTextbox1');
     await ta.click();
@@ -579,11 +588,12 @@ test.describe('埋め込み（X・YouTube）とスキン', () => {
     await page.keyboard.type('Notch');
     expect(await ta.inputValue()).toBe('説明\n\n[[埋め込み:https://x.com/jack/status/20]]\n[[スキン:Notch]]');
 
+    await page.locator('#wpAgree').check();
     await ta.fill('[[埋め込み:https://example.com/a]]');
-    await page.locator('#copy-button').click();
+    await page.locator('#submit-button').click();
     await expect(page.locator('#submit-result')).toContainText('埋め込めない URL');
     await ta.fill('![外](https://example.com/a.png)');
-    await page.locator('#copy-button').click();
+    await page.locator('#submit-button').click();
     await expect(page.locator('#submit-result')).toContainText('外部の画像');
   });
 });
@@ -671,119 +681,155 @@ test.describe('編集', () => {
     expect(unexpected).toEqual([]);
   });
 
-  test('既存ページ：本文をコピーして GitHub の編集画面を開く', async ({ page, context }) => {
+  test('ログインしていないと「Discord でログインして投稿する」。押すと下書きを残してログインへ行き、戻ると下書きが戻る', async ({ page, context }) => {
     const { errors } = await setup(page, context);
     await page.goto(`/edit.html?p=${enc('はじめかた')}`);
-    const link = page.locator('#github-link');
-    const editUrl = `${REPO}/edit/main/site/pages/${enc('はじめかた')}.md`;
-    await expect(link).toHaveAttribute('href', editUrl);
-    await expect(link).toHaveAttribute('target', '_blank');
-
-    // コピーする前に開こうとすると止める
-    await page.locator('#wpTextbox1').fill('書き換えた本文');
-    await link.click();
-    await expect(page.locator('#submit-result')).toContainText('先に「① 本文をコピーする」を押してください');
-
-    await page.locator('#copy-button').click();
-    await expect(page.locator('#copy-status')).toHaveText('✔ コピーしました');
-    await expect(page.locator('#submit-result')).toContainText('② GitHub の編集画面を開く');
-    expect(await readClipboard(page)).toBe('書き換えた本文\n');
-    await page.locator('#submit-steps').screenshot({ path: `${SHOTS}/06-submit-steps.png` });
-
-    // 本文を変えたら、もう一度コピーが必要
-    await page.locator('#wpTextbox1').fill('さらに書き換えた本文\n');
-    await expect(page.locator('#copy-status')).toContainText('もう一度コピー');
-    await page.locator('#copy-button').click();
-    expect(await readClipboard(page)).toBe('さらに書き換えた本文\n');
-
-    const popupPromise = context.waitForEvent('page');
-    await link.click();
-    const popup = await popupPromise;
-    await popup.waitForLoadState();
-    expect(popup.url()).toBe(editUrl);
-    await expect(page.locator('#submit-result')).toContainText('GitHub の画面を新しいタブで開きました');
-    await page.screenshot({ path: `${SHOTS}/07-after-github.png`, fullPage: true });
-
-    // GitHub を開いたあとは、離れるときの確認を出さない
-    let dialog = null;
-    page.on('dialog', (d) => { dialog = d; d.accept(); });
-    await page.close({ runBeforeUnload: true });
-    expect(dialog).toBeNull();
+    const button = page.locator('#submit-button');
+    await expect(button).toHaveText('Discord でログインして投稿する');
+    await page.locator('#wpTextbox1').fill('ログインの前に書いた本文\n');
+    // 本物の Discord へは行かせず、ログインの入口に来たことだけ確かめて、手元のログインで戻る
+    await page.route('**/auth/login?**', (route) => {
+      const back = new URL(route.request().url()).searchParams.get('return');
+      route.fulfill({ status: 302, headers: { Location: `/auth/dev-login?id=${uniq('u')}&name=${enc('もどる人')}&return=${enc(back)}` } });
+    });
+    await button.click();
+    await expect(page).toHaveURL(new RegExp(`/edit(\\.html)?\\?p=${enc('はじめかた')}$`));
+    await expect(page.locator('.login-as')).toContainText('もどる人');
+    await expect(page.locator('#wpTextbox1')).toHaveValue('ログインの前に書いた本文\n');
+    await expect(page.locator('#draft-status')).toContainText('下書きを戻しました');
+    await expect(button).toHaveText('投稿する');
     expect(errors).toEqual([]);
   });
 
-  test('新しいページ：ファイル名入りの新規作成画面を開く', async ({ page, context }) => {
+  test('投稿 → 承認待ちに出る → 運営が差分を見て承認 → 記事に出る・履歴に残る', async ({ page, context, browser }) => {
     const { errors } = await setup(page, context);
-    await page.goto(`/edit.html?p=${enc('新しい攻略ページ')}`);
-    const newUrl = `${REPO}/new/main/site/pages?filename=${enc('新しい攻略ページ.md')}`;
-    await expect(page.locator('#github-link')).toHaveAttribute('href', newUrl);
-    await expect(page.locator('#submit-steps')).toContainText('本文の欄に貼り付け');
+    const title = uniq('テスト記事');
+    const uid = await login(page, { name: 'かくひと', verified: true }, `/edit.html?p=${enc(title)}`);
+    await expect(page.locator('.login-as')).toContainText('かくひと');
+    await expect(page.locator('.login-as .user-badge.verified')).toHaveText('✔ 認証済み');
+    await page.locator('#wpTextbox1').fill('はじめての本文。[[はじめかた]]\n');
+    await page.locator('#wpSummary').fill('新しく作った');
+    await page.locator('#submit-button').click();
+    await expect(page.locator('#submit-result')).toContainText('チェックを入れてください');
+    await page.locator('#wpAgree').check();
+    await page.locator('#submit-button').click();
+    await expect(page.locator('#submit-result .mw-message-box-success')).toContainText('投稿しました');
+    await page.screenshot({ path: `${SHOTS}/06-submitted.png`, fullPage: true });
 
-    // ページ名を変えるとリンクも変わる
-    await page.locator('#wpTitle').fill('村人（取引）');
-    await expect(page.locator('#github-link')).toHaveAttribute('href', `${REPO}/new/main/site/pages?filename=${enc('村人（取引）.md')}`);
+    // 承認されるまでは、ほかの人には見えない
+    await page.goto(`/?p=${enc(title)}`);
+    await expect(page.locator('.noarticletext')).toBeVisible();
+    await page.goto('/?special=pending');
+    await expect(page.locator('.pending-list li', { hasText: title })).toContainText('かくひと');
 
-    await page.locator('#wpTextbox1').fill('# 取引\n\n本文\r\n');
-    await page.locator('#copy-button').click();
-    await expect(page.locator('#copy-status')).toHaveText('✔ コピーしました');
-    expect(await readClipboard(page)).toBe('# 取引\n\n本文\n');
-    const popupPromise = context.waitForEvent('page');
-    await page.locator('#github-link').click();
-    const popup = await popupPromise;
-    await popup.waitForLoadState();
-    expect(popup.url()).toBe(`${REPO}/new/main/site/pages?filename=${enc('村人（取引）.md')}`);
+    // 運営
+    const adminContext = await browser.newContext();
+    const admin = await adminContext.newPage();
+    await login(admin, { admin: true, name: '運営さん' }, '/?special=pending');
+    await expect(admin.locator('#pt-review')).toContainText('承認待ち');
+    await admin.locator('.pending-list li', { hasText: title }).locator('a', { hasText: '中身を見る' }).click();
+    await expect(admin.locator('.wiki-diff tr.diff-add')).toContainText('はじめての本文。');
+    await expect(admin.locator('.rev-preview a.wikilink', { hasText: 'はじめかた' })).toBeVisible();
+    await admin.screenshot({ path: `${SHOTS}/07-review.png`, fullPage: true });
+    await admin.locator('#review-approve').click();
+    await expect(admin.locator('.review-result')).toContainText('承認して公開しました');
+    await adminContext.close();
+
+    await page.goto(`/?p=${enc(title)}`);
+    await expect(page.locator('#mw-content-text')).toContainText('はじめての本文。');
+    await expect(page.locator('#footer-info-lastmod')).toContainText('かくひと ✔');
+    await page.locator('#ca-history a').click();
+    await expect(page.locator('#firstHeading')).toHaveText(`「${title}」の変更履歴`);
+    await expect(page.locator('.history-list li').first()).toContainText('新しく作った');
+    await expect(page.locator('.history-list li').first()).toContainText('いまの版');
+
+    // 自分の投稿：公開になっている
+    await page.goto(`/?special=contributions&user=${enc(uid)}`);
+    await expect(page.locator('#firstHeading')).toHaveText('自分の投稿');
+    await expect(page.locator('.history-list li', { hasText: title }).locator('.rev-status')).toHaveText('公開');
     expect(errors).toEqual([]);
   });
 
-  test('コピーの前に確認する（不正な名前・既存の名前・禁止記述・未変更）', async ({ page, context }) => {
+  test('運営が差し戻すと、理由が投稿した人に見える。運営の投稿はすぐ公開', async ({ page, context, browser }) => {
     await setup(page, context);
-    await page.evaluate(() => navigator.clipboard.writeText('まえの内容')).catch(() => {});
-    await page.goto('/edit.html');
-    await page.evaluate(() => navigator.clipboard.writeText('まえの内容'));
+    const title = uniq('差し戻し');
+    const uid = await login(page, { name: 'ためすひと' }, `/edit.html?p=${enc(title)}`);
+    await page.locator('#wpTextbox1').fill('だめな本文\n');
+    await page.locator('#wpAgree').check();
+    await page.locator('#submit-button').click();
+    await expect(page.locator('#submit-result .mw-message-box-success')).toBeVisible();
+    const revLink = await page.locator('#submit-result a', { hasText: '投稿した内容を見る' }).getAttribute('href');
+
+    const adminContext = await browser.newContext();
+    const admin = await adminContext.newPage();
+    await login(admin, { admin: true }, revLink.replace(/^\./, ''));
+    await admin.locator('#review-note').fill('出典を書いてください');
+    await admin.locator('#review-reject').click();
+    await expect(admin.locator('.review-result')).toContainText('差し戻しました');
+
+    // 運営が直接書くと、承認なしで公開される
+    const own = uniq('運営の記事');
+    await admin.goto(`/edit.html?p=${enc(own)}`);
+    await expect(admin.locator('#submit-button')).toHaveText('保存する（すぐ公開）');
+    await admin.locator('#wpTextbox1').fill('運営が書いた本文\n');
+    await admin.locator('#wpAgree').check();
+    await admin.locator('#submit-button').click();
+    await expect(admin).toHaveURL(new RegExp(`\\?p=${enc(own)}$`));
+    await expect(admin.locator('#mw-content-text')).toContainText('運営が書いた本文');
+    await adminContext.close();
+
+    await page.goto(`/?special=contributions&user=${enc(uid)}`);
+    await expect(page.locator('.history-list li', { hasText: title }).locator('.rev-status')).toContainText('差し戻し：出典を書いてください');
+  });
+
+  test('投稿の前に確認する（不正な名前・既存の名前・禁止記述・未変更）', async ({ page, context }) => {
+    await setup(page, context);
+    await login(page, {}, '/edit.html');
     const result = page.locator('#submit-result');
+    await page.locator('#wpAgree').check();
 
     await page.locator('#wpTitle').fill('a/b');
     await expect(page.locator('#title-hint')).toHaveClass(/error/);
     await page.locator('#wpTextbox1').fill('本文');
-    await page.locator('#copy-button').click();
+    await page.locator('#submit-button').click();
     await expect(result).toContainText('使えない文字');
 
     await page.locator('#wpTitle').fill('はじめかた');
     await expect(page.locator('#title-hint')).toContainText('既にあります');
-    await page.locator('#copy-button').click();
+    await page.locator('#submit-button').click();
     await expect(result).toContainText('既にあります');
 
     await page.locator('#wpTitle').fill('安全なページ');
     await page.locator('#wpTextbox1').fill('こんにちは\n<script>alert(1)</script>');
-    await page.locator('#copy-button').click();
+    await page.locator('#submit-button').click();
     await expect(result).toContainText('<script（2行目）');
 
     await page.locator('#wpTextbox1').fill('');
-    await page.locator('#copy-button').click();
+    await page.locator('#submit-button').click();
     await expect(result).toContainText('本文が空です');
 
     page.on('dialog', (d) => d.accept());
     await page.goto(`/edit.html?p=${enc('はじめかた')}`);
-    await page.locator('#copy-button').click();
+    await page.locator('#wpAgree').check();
+    await page.locator('#submit-button').click();
     await expect(page.locator('#submit-result')).toContainText('内容が変更されていません');
-
-    expect(await readClipboard(page)).toBe('まえの内容'); // 一度もコピーしていない
   });
 
-  test('自動でコピーできないブラウザでは、本文を選択して手でコピーしてもらう', async ({ page, context }) => {
-    await setup(page, context);
-    await page.addInitScript(() => {
-      navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
-      document.execCommand = () => false;
-    });
-    await page.goto(`/edit.html?p=${enc('はじめかた')}`);
-    await page.locator('#wpTextbox1').fill('手でコピーする本文');
-    await page.getByRole('tab', { name: 'プレビュー' }).click();
-    await page.locator('#copy-button').click();
-    await expect(page.locator('#submit-result .mw-message-box-warning')).toContainText('Ctrl+C');
-    await expect(page.locator('#edit-pane')).toBeVisible();
-    const selected = await page.locator('#wpTextbox1').evaluate((t) => t.value.slice(t.selectionStart, t.selectionEnd));
-    expect(selected).toBe('手でコピーする本文');
+  test('画像ボタンでアップロードすると本文に貼られ、承認までは本人にだけ見える', async ({ page, context, browser }) => {
+    const { errors } = await setup(page, context);
+    await login(page, {}, `/edit.html?p=${enc(uniq('画像'))}`);
+    // 1×1 の PNG（毎回ちがう画像にするため、最後に色を変えた 1 バイトを足す）
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    await page.locator('#image-file').setInputFiles({ name: 'スクショ.png', mimeType: 'image/png', buffer: Buffer.concat([png, Buffer.from(uniq('x'))]) });
+    await expect(page.locator('#upload-status')).toContainText('画像を貼りました');
+    const md = await page.locator('#wpTextbox1').inputValue();
+    const src = /!\[スクショ\]\((\/files\/[0-9a-f]{32}\.(?:avif|webp|png|jpg))\)/.exec(md)?.[1];
+    expect(src, md).toBeTruthy();
+    expect((await page.request.get(src)).status()).toBe(200);
+    const other = await browser.newContext();
+    expect((await other.request.get(`http://localhost:8787${src}`)).status()).toBe(404);
+    await other.close();
+    expect(errors).toEqual([]);
   });
 
   test('画像付きの詳しい手順が編集画面に出て、閉じた状態を覚える', async ({ page, context }) => {
@@ -791,10 +837,10 @@ test.describe('編集', () => {
     await page.goto(`/edit.html?p=${enc('はじめかた')}`);
     const howto = page.locator('#howto');
     await expect(howto).toHaveAttribute('open', '');
-    await expect(howto.locator('h2', { hasText: '貼り付けて「Commit changes...」を押す' })).toBeVisible();
+    await expect(howto.locator('h2', { hasText: '投稿する' })).toBeVisible();
     await expect(howto.locator('#toc')).toHaveCount(0);
     const imgs = howto.locator('img');
-    await expect(imgs).toHaveCount(6);
+    await expect(imgs).toHaveCount(2);
     for (const img of await imgs.all()) {
       await img.scrollIntoViewIfNeeded();
       await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);

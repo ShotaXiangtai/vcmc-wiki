@@ -1,19 +1,63 @@
-// 検索エンジンと AI のためのファイルを作る（AI SEO）。
-// この Wiki の本文は、ふだんはブラウザの JavaScript が描く。JavaScript を動かさないクローラー（ChatGPT・Claude・
-// Perplexity などの AI の検索）にも本文が読めるように、公開する前に次のファイルを作っておく。
-//   site/_prerender/<key>.json … 記事ごとの本文の HTML と <head> に足すもの。Worker（worker/index.js）が
-//                                 /?p=ページ名 の index.html に差し込む（<key> は pageKey() を参照）
-//   site/sitemap.xml          … ページの一覧と最終更新日（検索エンジン向け）
-//   site/llms.txt             … AI 向けの案内。Wiki の説明と、記事の Markdown へのリンク
-//   site/llms-full.txt        … AI 向けに、全部の記事の Markdown を 1 つにまとめたもの
-// 使い方: node scripts/build-static.mjs [--root リポジトリのフォルダ]
-// GitHub Actions（deploy.yml）が公開前に実行します。作ったファイルは Git に入れません（.gitignore）。
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildIndex, makeExcerpt, makePlainText } from './build-index.mjs';
-import { CATEGORY_PREFIXES, EMBED_PREFIXES, SKIN_PREFIXES, checkTitle, isMcid, parseEmbed } from './rules.mjs';
+// 記事の Markdown から、一覧・検索・クローラー向けのものを作る（Worker と、移行の道具 scripts/import-pages.mjs で使う）。
+// Node の機能は使わない（Cloudflare Workers でも動くように）。
+//   analyze(md, pageSet) … 記事を承認したときに 1 回だけ作るもの（短い文章・全文・リンク・カテゴリ・HTML・よくある質問）
+//   buildPage(page, pages) … /?p=ページ名 の index.html に差し込む <head> と本文
+//   buildSitemap / buildLlmsTxt / buildLlmsFull … sitemap.xml・llms.txt・llms-full.txt
+import { Marked } from 'marked';
+import { CATEGORY_PREFIXES, EMBED_PREFIXES, SKIN_PREFIXES, checkTitle, isMcid, maskCode, parseEmbed } from '../scripts/rules.mjs';
+
+export const EXCERPT_CHARS = 150;
+
+/** Markdown から、記号を取りのぞいた文章を作る（検索用） */
+export function makePlainText(md) {
+  let s = String(md).replace(/\r\n?/g, '\n');
+  s = s.replace(/^(```|~~~)[^\n]*\n[\s\S]*?(\n\1[^\n]*|(?![\s\S]))/gm, ' '); // コードブロック（閉じていなければ最後まで）
+  s = s.replace(/<!--[\s\S]*?-->/g, ' '); // コメント
+  s = s.replace(/<[^>]*>/g, ' '); // HTML タグ
+  s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, ' '); // 画像
+  s = s.replace(/\[\[(?:埋め込み|embed|カテゴリ|category):[^[\]\n]*\]\]/gi, ' '); // [[埋め込み:URL]] / [[カテゴリ:名前]]
+  s = s.replace(/\[\[(?:スキン|skin):([^[\]|\n]+?)(?:\|[^[\]\n]*)?\]\]/gi, '$1'); // [[スキン:MCID]] → MCID
+  s = s.replace(/\[\[([^[\]|\n]+?)\|([^[\]\n]+?)\]\]/g, '$2'); // [[ページ|表示名]]
+  s = s.replace(/\[\[([^[\]|\n]+?)\]\]/g, '$1'); // [[ページ]]
+  s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'); // [文字](URL)
+  s = s.replace(/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/gm, ' '); // 表の区切り行
+  s = s.replace(/^\s{0,3}#{1,6}\s+/gm, ''); // 見出し
+  s = s.replace(/^\s{0,3}>\s?/gm, ''); // 引用
+  s = s.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, ''); // リスト
+  s = s.replace(/^\s*(?:[-*_]\s*){3,}$/gm, ' '); // 水平線
+  s = s.replace(/(\*\*|__|~~|`+)/g, ''); // 強調・コード
+  s = s.replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,、。]|$)/g, '$1$2');
+  s = s.replace(/\|/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/** 検索・一覧用の短い文章 */
+export function makeExcerpt(md, max = EXCERPT_CHARS) {
+  const chars = [...makePlainText(md)];
+  return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
+}
+
+/** 記事の中のリンク先（[[ページ]]）とカテゴリ（[[カテゴリ:名前]]）を取り出す。コードの中は除く */
+export function extractLinks(md) {
+  const links = new Set();
+  const categories = new Set();
+  const re = /\[\[([^[\]|\n]+?)(?:\|([^[\]\n]+?))?\]\]/g;
+  const text = maskCode(String(md).replace(/\r\n?/g, '\n'));
+  let m;
+  while ((m = re.exec(text))) {
+    const target = m[1].trim();
+    const cat = CATEGORY_PREFIXES.find((p) => target.startsWith(p));
+    if (cat) {
+      const name = target.slice(cat.length).trim().normalize('NFC');
+      if (!checkTitle(name)) categories.add(name);
+      continue;
+    }
+    if (EMBED_PREFIXES.some((p) => target.startsWith(p)) || SKIN_PREFIXES.some((p) => target.startsWith(p))) continue;
+    const title = target.split('#')[0].trim().normalize('NFC');
+    if (title && !checkTitle(title)) links.add(title);
+  }
+  return { links: [...links], categories: [...categories] };
+}
 
 export const SITE_URL = 'https://wiki.vcmc.jp';
 export const SITE_NAME = 'VoiceMC Wiki';
@@ -32,11 +76,6 @@ const FAQ_ANSWER_CHARS = 500;
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** 記事のファイルの名前（ページ名の SHA-256 の先頭 16 文字）。worker/index.js と同じ計算 */
-export function pageKey(title) {
-  return createHash('sha256').update(title.normalize('NFC'), 'utf8').digest('hex').slice(0, 16);
-}
-
 /** 記事の URL（メインページはサイトの一番上） */
 export function pageUrl(title, hash) {
   const base = title === MAIN_PAGE ? `${SITE_URL}/` : `${SITE_URL}/?p=${encodeURIComponent(title)}`;
@@ -48,16 +87,21 @@ export function markdownUrl(title) {
   return `${SITE_URL}/pages/${encodeURIComponent(title)}.md`;
 }
 
-/** ブラウザと同じ marked（site/js/vendor/marked.umd.js）を読み込む */
-let markedModule = null;
-function loadMarked() {
-  if (!markedModule) {
-    const code = readFileSync(new URL('../site/js/vendor/marked.umd.js', import.meta.url), 'utf8');
-    const mod = { exports: {} };
-    new Function('module', 'exports', code)(mod, mod.exports);
-    markedModule = mod.exports;
-  }
-  return markedModule;
+/**
+ * 記事を承認したときに作って、データベースに入れておくもの。
+ * pageSet：今ある記事の名前の Set（無い記事へのリンクは、クローラーには文字だけ見せる）
+ */
+export function analyze(md, pageSet) {
+  const { links, categories } = extractLinks(md);
+  const { html } = renderArticle(md, pageSet);
+  return {
+    excerpt: makeExcerpt(md),
+    text: makePlainText(md),
+    links,
+    categories,
+    html,
+    faq: extractFaq(md),
+  };
 }
 
 const prefixOf = (s, prefixes) => prefixes.find((p) => s.startsWith(p)) || null;
@@ -77,7 +121,6 @@ function safeHref(href) {
  * 返り値: { html, categories }
  */
 export function renderArticle(md, pageSet) {
-  const { Marked } = loadMarked();
   const categories = [];
   const usedIds = new Set();
   const marked = new Marked({ gfm: true, breaks: true, async: false });
@@ -198,15 +241,17 @@ function jsonLd(data) {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-/** 1 つの記事の、<head> に足すものと本文（Worker が差し込む） */
-export function buildPage(page, md, pages, pageSet) {
-  const { title, updated } = page;
+/**
+ * 1 つの記事の、<head> に足すものと本文（Worker が index.html に差し込む）。
+ * page: { title, updated, html, categories, excerpt, faq }（html などは analyze() で前もって作ったもの）、pages: 全部の記事 [{ title }]
+ */
+export function buildPage(page, pages) {
+  const { title, updated, html, categories, excerpt, faq } = page;
   const isMain = title === MAIN_PAGE;
   const url = pageUrl(title);
   const docTitle = isMain ? `${SITE_NAME} - ${SITE_TAGLINE}` : `${title} - ${SITE_NAME}`;
-  const description = makeExcerpt(md, DESCRIPTION_CHARS);
+  const description = excerpt.length > DESCRIPTION_CHARS + 1 ? `${[...excerpt].slice(0, DESCRIPTION_CHARS).join('')}…` : excerpt;
   const noindex = NOINDEX_PAGES.has(title);
-  const { html, categories } = renderArticle(md, pageSet);
 
   const graph = [
     { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, description: SITE_TAGLINE, inLanguage: 'ja', publisher: { '@id': `${OFFICIAL_URL}#organization` } },
@@ -234,8 +279,7 @@ export function buildPage(page, md, pages, pageSet) {
       ],
     });
   }
-  const faq = extractFaq(md);
-  if (faq.length) {
+  if (faq && faq.length) {
     graph.push({
       '@type': 'FAQPage',
       '@id': `${url}#faq`,
@@ -326,38 +370,10 @@ export function buildLlmsTxt(pages) {
   return `${LLMS_INTRO}\n${sections.join('\n\n')}\n`;
 }
 
-/** llms-full.txt（全部の記事の Markdown） */
-export function buildLlmsFull(pages, sources) {
+/** llms-full.txt（全部の記事の Markdown。pages: [{ title, updated, body }]） */
+export function buildLlmsFull(pages) {
   const parts = pages
     .filter((p) => !NOINDEX_PAGES.has(p.title))
-    .map((p) => `---\n\n# ${p.title}\n\nURL: ${pageUrl(p.title)}\n最終更新: ${formatDate(p.updated)}\n\n${sources.get(p.title).trim()}\n`);
+    .map((p) => `---\n\n# ${p.title}\n\nURL: ${pageUrl(p.title)}\n最終更新: ${formatDate(p.updated)}\n\n${String(p.body).trim()}\n`);
   return `${LLMS_INTRO}\n${parts.join('\n')}`;
 }
-
-/** 全部のファイルを作る */
-export function buildStatic(root) {
-  const { pages } = buildIndex(root);
-  const pageSet = new Set(pages.map((p) => p.title));
-  const sources = new Map(pages.map((p) => [p.title, readFileSync(join(root, 'site', 'pages', `${p.title}.md`), 'utf8')]));
-  const outDir = join(root, 'site', '_prerender');
-  rmSync(outDir, { recursive: true, force: true });
-  mkdirSync(outDir, { recursive: true });
-  for (const page of pages) {
-    const built = buildPage(page, sources.get(page.title), pages, pageSet);
-    writeFileSync(join(outDir, `${pageKey(page.title)}.json`), JSON.stringify(built));
-  }
-  writeFileSync(join(root, 'site', 'sitemap.xml'), buildSitemap(pages));
-  writeFileSync(join(root, 'site', 'llms.txt'), buildLlmsTxt(pages));
-  writeFileSync(join(root, 'site', 'llms-full.txt'), buildLlmsFull(pages, sources));
-  return pages.length;
-}
-
-function main() {
-  const args = process.argv.slice(2);
-  const rootArg = args.indexOf('--root');
-  const root = rootArg >= 0 ? resolve(args[rootArg + 1]) : join(dirname(fileURLToPath(import.meta.url)), '..');
-  const count = buildStatic(root);
-  console.log(`${count} ページの本文（site/_prerender）と sitemap.xml・llms.txt・llms-full.txt を書き出しました。`);
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();

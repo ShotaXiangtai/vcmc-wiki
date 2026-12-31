@@ -165,7 +165,7 @@ a.new:visited { color: var(--link-new-visited); }
 /* ---- 背景と本文の箱 ----------------------------------------------------------- */
 #mw-page-base {
   height: 5em;
-  $1var(--bg-content);
+  background-color: var(--bg-content);
   background-image: linear-gradient(var(--bg-content) 50%, var(--bg-page) 100%);
 }
 #mw-head-base {
@@ -263,7 +263,7 @@ a.new:visited { color: var(--link-new-visited); }
   white-space: nowrap;
 }
 .vectorTabs li.selected {
-  $1var(--bg-content);
+  background-color: var(--bg-content);
   background-image: none;
 }
 .vectorTabs li > span {
@@ -309,7 +309,7 @@ a.new:visited { color: var(--link-new-visited); }
   padding: 5px 2.15em 5px 5px;
   border: 1px solid var(--border);
   border-radius: 2px;
-  $1var(--bg-content);
+  background-color: var(--bg-content);
   color: var(--text);
   font-family: inherit;
   font-size: 13px;
@@ -453,7 +453,7 @@ a.new:visited { color: var(--link-new-visited); }
 .copy-source::before { content: '📋 '; }
 .copy-source:hover { text-decoration: underline; }
 .copy-source-status { color: var(--text-subtle); }
-.copy-source-status.done { $1var(--success); }
+.copy-source-status.done { color: var(--success); }
 
 .mw-body-content {
   position: relative;
@@ -507,8 +507,10 @@ a.new:visited { color: var(--link-new-visited); }
 .mw-body-content li input[type="checkbox"] { margin: 0 0.4em 0 0; vertical-align: middle; }
 .mw-body-content dl { margin: 0.2em 0 0.5em 0; }
 
-$1var(--code-bg);
-  $1var(--text-strong);
+.mw-body-content code {
+  font-family: var(--font-mono);
+  background-color: var(--code-bg);
+  color: var(--text-strong);
   border: 1px solid var(--border-faint);
   border-radius: 2px;
   padding: 1px 4px;
@@ -516,7 +518,7 @@ $1var(--code-bg);
 .mw-body-content pre {
   font-family: var(--font-mono);
   background-color: var(--bg-box);
-  $1var(--text-strong);
+  color: var(--text-strong);
   border: 1px solid var(--border-faint);
   padding: 1em;
   white-space: pre-wrap;
@@ -584,7 +586,7 @@ $1var(--code-bg);
   margin-right: 0.3em;
   padding: 0 0.45em;
   border-radius: 2px;
-  background-$1var(--text-strong);
+  background-color: var(--text-strong);
   color: #fff;
   font-size: 0.85em;
   text-align: center;
@@ -596,7 +598,7 @@ $1var(--code-bg);
   align-items: center;
   gap: 0.6em;
 }
-.wiki-embed-status { $1var(--error); font-size: 0.92em; }
+.wiki-embed-status { color: var(--error); font-size: 0.92em; }
 .mw-body-content p.wiki-embed-note {
   margin: 0.5em 0 0;
   font-size: 0.85em;
@@ -620,7 +622,7 @@ $1var(--code-bg);
   display: inline-block;
   padding: 0 0.3em;
   border: 1px dashed var(--error);
-  $1var(--error);
+  color: var(--error);
   font-size: 0.92em;
 }
 
@@ -764,14 +766,14 @@ canvas.pixel { image-rendering: pixelated; }
 .notfound-text { flex: 1 1 18em; }
 .mw-body-content p.notfound-hint {
   margin-top: 2.5em;
-  $1var(--border-light);
+  color: var(--border-light);
   font-size: 0.8em;
   text-align: right;
 }
 a.secret-games-link,
 a.secret-games-link:visited {
   float: right;
-  $1var(--border-light);
+  color: var(--border-light);
   text-decoration: none;
   font-size: 0.85em;
 }
@@ -798,7 +800,7 @@ a.secret-games-link:hover { color: var(--link); }
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 2px;
-  $1var(--bg-content);
+  background-color: var(--bg-content);
   color: var(--text);
   font: inherit;
   font-weight: bold;
@@ -813,13 +815,13 @@ a.secret-games-link:hover { color: var(--link); }
 .game-stage {
   padding: 0.8em 1em 1em;
   border: 1px solid var(--border-light);
-  $1var(--bg-content);
+  background-color: var(--bg-content);
   text-align: center;
 }
 .mw-body-content .game-name { margin-top: 0; padding-top: 0; }
 .game-howto { color: var(--text-subtle); text-align: left; }
 .game-hud { margin: 0.6em 0; font-weight: bold; font-variant-numeric: tabular-nums; }
-.game-info { min-height: 1.6em; font-weight: bold; $1var(--success); }
+.game-info { min-height: 1.6em; font-weight: bold; color: var(--success); }
 .game-actions {
   display: flex;
   justify-content: center;
@@ -864,7 +866,7 @@ a.secret-games-link:hover { color: var(--link); }
 }
 .game-card .game-card-face { display: none; }
 .game-card.open,
-.game-card.done { $1var(--bg-content); }
+.game-card.done { background-color: var(--bg-content); }
 .game-card.open .game-card-back,
 .game-card.done .game-card-back { display: none; }
 .game-card.open .game-card-face,
@@ -951,7 +953,7 @@ a.secret-games-link:hover { color: var(--link); }
 .sw-cell.mine { background: #f4d6d6; }
 .sw-cell.boom { background: #d33; }
 .sw-cell[data-n="1"] { color: #1f4fbf; }
-.sw-cell[data-n="2"] { $1var(--success); }
+.sw-cell[data-n="2"] { color: var(--success); }
 .sw-cell[data-n="3"] { color: #c62828; }
 .sw-cell[data-n="4"] { color: #283593; }
 .sw-cell[data-n="5"] { color: #8d2a0b; }
@@ -1116,15 +1118,15 @@ a.secret-games-link:hover { color: var(--link); }
   padding: 12px 24px;
   border: 1px solid var(--border);
   background-color: var(--bg-th);
-  $1var(--text-strong);
+  color: var(--text-strong);
   overflow-wrap: break-word;
   overflow: hidden;
 }
 .mw-message-box p { margin: 0.3em 0; }
 .mw-message-box ul { margin: 0.5em 0 0 1.6em; padding: 0; }
-.mw-message-box-error { background-color: #fee7e6; border-$1var(--error); }
+.mw-message-box-error { background-color: #fee7e6; border-color: var(--error); }
 .mw-message-box-warning { background-color: var(--mb-warning-bg); border-color: var(--mb-warning-border); }
-.mw-message-box-success { background-color: #d5fdf4; border-$1var(--success); }
+.mw-message-box-success { background-color: #d5fdf4; border-color: var(--success); }
 .mw-message-box-info { background-color: var(--bg-box); border-color: var(--border); }
 .noarticletext { font-size: 0.875em; line-height: 1.6; }
 
@@ -1164,7 +1166,7 @@ a.secret-games-link:hover { color: var(--link); }
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 2px;
-  $1var(--bg-content);
+  background-color: var(--bg-content);
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -1184,7 +1186,7 @@ a.secret-games-link:hover { color: var(--link); }
   font-size: 0.92em;
   color: var(--text-subtle);
 }
-.field-hint.error { $1var(--error); }
+.field-hint.error { color: var(--error); }
 
 .edit-tabs {
   display: flex;
@@ -1204,7 +1206,7 @@ a.secret-games-link:hover { color: var(--link); }
   cursor: pointer;
 }
 .edit-tab[aria-selected="true"] {
-  $1var(--bg-content);
+  background-color: var(--bg-content);
   color: var(--text);
   font-weight: bold;
   border-bottom: 1px solid var(--bg-content);
@@ -1232,7 +1234,7 @@ a.secret-games-link:hover { color: var(--link); }
   font-size: 0.95em;
   cursor: pointer;
 }
-.tool-button:hover { $1var(--bg-content); border-color: var(--border); }
+.tool-button:hover { background-color: var(--bg-content); border-color: var(--border); }
 .tool-button:active { background-color: var(--bg-th); }
 #wpTextbox1 {
   display: block;
@@ -1243,7 +1245,7 @@ a.secret-games-link:hover { color: var(--link); }
   padding: 0.5em;
   border: 1px solid var(--border-light);
   border-radius: 0;
-  $1var(--bg-content);
+  background-color: var(--bg-content);
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 14px;
@@ -1258,13 +1260,13 @@ a.secret-games-link:hover { color: var(--link); }
   font-size: 0.9em;
   color: var(--text-subtle);
 }
-.size-counter.over { $1var(--error); font-weight: bold; }
+.size-counter.over { color: var(--error); font-weight: bold; }
 
 #preview-pane {
   margin-top: 0.6em;
   padding: 1em 1.25em;
   border: 1px solid var(--border-light);
-  $1var(--bg-content);
+  background-color: var(--bg-content);
   font-size: 1.142857em; /* #editform の 0.875em を打ち消して閲覧画面と同じ大きさにする */
 }
 #preview-pane .previewnote { font-size: 0.875em; }
@@ -1289,23 +1291,11 @@ a.secret-games-link:hover { color: var(--link); }
   gap: 1em;
   margin-bottom: 0.8em;
 }
-/* 投稿の手順 */
+/* 投稿する */
 .mw-body-content .submit-steps-title {
-  margin: 0 0 0.4em 0;
+  margin: 0 0 0.6em 0;
   font-size: 1.35em;
 }
-.submit-steps-lead { margin: 0 0 0.6em 0; }
-.submit-steps-list {
-  margin: 0 0 1em 1.6em;
-  padding: 0;
-}
-.submit-steps-list > li {
-  margin: 0 0 0.7em 0;
-  padding-left: 0.2em;
-  line-height: 1.7;
-}
-.copy-status { margin-left: 0.4em; color: var(--text-subtle); }
-.copy-status.done { $1var(--success); font-weight: bold; }
 a.mw-ui-button {
   display: inline-flex;
   align-items: center;
@@ -1314,18 +1304,22 @@ a.mw-ui-button {
   text-decoration: none;
   line-height: 1.4;
 }
-.submit-steps-list .mw-ui-button { vertical-align: middle; }
 a.mw-ui-button,
 a.mw-ui-button:visited { color: var(--text); }
 a.mw-ui-button:hover { text-decoration: none; }
-.github-link::after {
-  content: '';
-  display: inline-block;
-  width: 0.75em;
-  height: 0.75em;
-  margin-left: 0.4em;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%23202122' d='M1 1h4v1H2v6h6V5h1v4H1z'/%3E%3Cpath fill='%23202122' d='M6 1h3v3L8 3 5.5 5.5l-1-1L7 2z'/%3E%3C/svg%3E") no-repeat center / contain;
+.edit-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4em;
+  margin: 0.8em 0 1em;
+  line-height: 1.6;
 }
+.edit-agree input { margin-top: 0.35em; flex: none; }
+.login-as { margin: 0 0 0.8em 0; }
+#submit-result .mw-message-box { margin: 0.6em 0 0.8em; }
+.upload-status { min-height: 0; font-size: 0.9em; color: var(--success); }
+.upload-status:not(:empty) { margin: 0.3em 0; }
+.upload-status.error { color: var(--error); }
 .step-note {
   display: inline-block;
   margin-left: 0.3em;
@@ -1345,7 +1339,7 @@ a.mw-ui-button:hover { text-decoration: none; }
 .howto {
   margin: 0 0 2em 0;
   border: 1px solid var(--border-light);
-  $1var(--bg-content);
+  background-color: var(--bg-content);
 }
 .howto > summary {
   padding: 0.7em 1em;
@@ -1376,7 +1370,7 @@ a.mw-ui-button:hover { text-decoration: none; }
   font-weight: bold;
   cursor: pointer;
 }
-.mw-ui-button:hover { $1var(--bg-content); }
+.mw-ui-button:hover { background-color: var(--bg-content); }
 .mw-ui-button.mw-ui-progressive {
   background-color: var(--progressive);
   border-color: var(--progressive);
@@ -1423,7 +1417,7 @@ a.mw-ui-button:hover { text-decoration: none; }
   body {
     display: flex;
     flex-direction: column;
-    $1var(--bg-content);
+    background-color: var(--bg-content);
   }
   .mw-jump-link { order: 0; }
   #mw-mobile-header {
@@ -1436,7 +1430,7 @@ a.mw-ui-button:hover { text-decoration: none; }
     z-index: 30;
     height: 48px;
     padding: 0 8px 0 4px;
-    $1var(--bg-content);
+    background-color: var(--bg-content);
     border-bottom: 1px solid var(--border-light);
   }
   #mw-menu-toggle {
@@ -1588,5 +1582,136 @@ a.mw-ui-button:hover { text-decoration: none; }
   #mw-navigation, #mw-mobile-header, #mw-page-base, #mw-head-base, #footer-places, .toc, .mw-jump-link { display: none !important; }
   .mw-body { margin: 0; border: 0; padding: 0; }
   #footer { margin: 0; }
-  body { $1var(--bg-content); }
+  body { background-color: var(--bg-content); }
 }
+
+/* ---- ログイン・バッジ ------------------------------------------------------------ */
+.user-label { white-space: nowrap; }
+.user-badge {
+  display: inline-block;
+  margin-left: 0.35em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  font-size: 0.8em;
+  line-height: 1.5;
+  font-weight: bold;
+  vertical-align: 0.08em;
+}
+.user-badge.verified { color: #fff; background-color: var(--success); }
+.user-badge.staff { color: #fff; background-color: var(--progressive); }
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.link-button:hover { text-decoration: underline; }
+#p-personal .has-pending,
+#mw-panel .has-pending { font-weight: bold; }
+.pt-blocked { color: var(--error); }
+/* スマホではサイドバーの「アカウント」を使い、パソコンでは右上を使う */
+#mw-panel #p-account { display: none; }
+@media (max-width: 720px) {
+  #mw-panel #p-account { display: block; }
+}
+
+/* ---- 版・差分・承認 --------------------------------------------------------------- */
+.rev-kind,
+.rev-status {
+  display: inline-block;
+  margin-left: 0.3em;
+  padding: 0 0.35em;
+  border: 1px solid var(--border-light);
+  border-radius: 2px;
+  font-size: 0.85em;
+  line-height: 1.5;
+  color: var(--text-subtle);
+}
+.rev-status-pending { border-color: var(--mb-warning-border); background-color: var(--mb-warning-bg); color: var(--text); }
+.rev-status-approved { border-color: var(--success); color: var(--success); }
+.rev-status-rejected { border-color: var(--error); color: var(--error); }
+.rev-kind-delete { border-color: var(--error); color: var(--error); }
+.rev-summary { color: var(--text-subtle); font-style: italic; margin-left: 0.3em; }
+.rev-current { margin-left: 0.4em; color: var(--text-subtle); font-size: 0.92em; }
+.mw-body-content ul.history-list { list-style: none; margin-left: 0.5em; }
+.mw-body-content ul.history-list li,
+.mw-body-content ul.recent-list li { margin-bottom: 0.25em; }
+.mw-body-content table.rev-meta { border-collapse: collapse; margin: 0.5em 0 1em; }
+.mw-body-content table.rev-meta th,
+.mw-body-content table.rev-meta td {
+  padding: 0.3em 0.8em;
+  border: 1px solid var(--border-light);
+  text-align: left;
+  vertical-align: top;
+}
+.mw-body-content table.rev-meta th { background-color: var(--bg-th); white-space: nowrap; font-weight: normal; color: var(--text-subtle); }
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
+  margin: 1em 0;
+  padding: 0.8em 1em;
+  border: 1px solid var(--border-light);
+  background-color: var(--bg-th);
+}
+.review-actions input[type="text"] {
+  flex: 1 1 18em;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background-color: var(--bg-content);
+  color: var(--text);
+  font: inherit;
+}
+.review-note-label { color: var(--text-subtle); }
+.review-user-link { font-size: 0.92em; }
+.mw-ui-button.mw-ui-destructive { color: var(--error); border-color: var(--error); }
+.mw-ui-button.mw-ui-destructive:hover { background-color: var(--error); color: #fff; }
+.staff-info { font-size: 0.92em; color: var(--text-subtle); }
+.rev-preview {
+  padding: 0.5em 1em;
+  border: 1px dashed var(--border-light);
+}
+
+.diff-summary { margin: 0.3em 0; font-weight: bold; }
+.diff-count-add { color: var(--success); }
+.diff-count-del { color: var(--error); }
+.wiki-diff-wrap { overflow-x: auto; }
+.mw-body-content table.wiki-diff {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  line-height: 1.55;
+}
+.wiki-diff td { padding: 0 0.5em; vertical-align: top; border: 0; }
+.wiki-diff .diff-no {
+  width: 1%;
+  min-width: 2.5em;
+  text-align: right;
+  color: var(--text-subtle);
+  user-select: none;
+  white-space: nowrap;
+}
+.wiki-diff .diff-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wiki-diff .diff-sign { display: inline-block; width: 1.2em; user-select: none; color: var(--text-subtle); }
+.wiki-diff tr.diff-add td { background-color: rgba(20, 134, 109, 0.14); }
+.wiki-diff tr.diff-del td { background-color: rgba(211, 51, 51, 0.13); }
+.wiki-diff tr.diff-add .diff-sign { color: var(--success); font-weight: bold; }
+.wiki-diff tr.diff-del .diff-sign { color: var(--error); font-weight: bold; }
+.wiki-diff tr.diff-skip td {
+  padding: 0.2em 0.5em;
+  text-align: center;
+  color: var(--text-subtle);
+  background-color: var(--bg-box);
+  font-family: var(--font-sans, inherit);
+}
+
+.mw-body-content ul.image-review-list { list-style: none; margin-left: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1em; }
+.image-review-list li { padding: 0.5em; border: 1px solid var(--border-light); font-size: 0.9em; }
+.image-review-list img { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 0.4em; }
+.image-review-list .mw-ui-button { margin-top: 0.4em; }

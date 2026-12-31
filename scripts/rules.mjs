@@ -1,4 +1,4 @@
-// 記事に関するルール（scripts/validate.mjs と scripts/build-index.mjs で使う）
+// 記事に関するルール（Worker が投稿を受け付けるときと、site/js/rules.js（編集画面）で使う）
 // ブラウザ側の同じルールは site/js/rules.js にあります。片方を変えたら両方を直してください。
 // （test/unit/rules.test.mjs が両方の結果が一致するか確認します）
 
@@ -19,7 +19,7 @@ export const FORBIDDEN_PATTERNS = [
   { label: '<embed', re: /<embed/i },
   { label: 'onxxx=', re: /\bon[a-z]+\s*=/i },
   { label: 'javascript:', re: /javascript:/i },
-  // 画像は X のポストの埋め込みだけ（外部の画像サイトは使わない）。コードの中の書き方の例は対象外
+  // 画像は Wiki にアップロードしたもの（/files/）と X のポストの埋め込みだけ（外部の画像サイトは使わない）。コードの中の書き方の例は対象外
   { label: '外部の画像', re: /!\[[^\]\n]*\]\(\s*<?\s*(?:https?:)?\/\//i, skipCode: true },
   { label: '外部の画像', re: /<img\b[^>]*\bsrc\s*=\s*["']?\s*(?:https?:)?\/\//i, skipCode: true },
 ];

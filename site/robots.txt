@@ -3,6 +3,9 @@
 # AI のクローラーを止めるかどうかは、Cloudflare のダッシュボード（AI Crawl Control）で決めています。
 User-agent: *
 Allow: /
+# ログインと API（記事ではない）
+Disallow: /auth/
+Disallow: /api/
 
 Sitemap: https://wiki.vcmc.jp/sitemap.xml
 

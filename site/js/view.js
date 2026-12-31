@@ -1,6 +1,8 @@
 // 閲覧画面：?p=ページ名 / ?search=語 / ?category=カテゴリ名
 //           ?special=all（全ページ一覧）| random | recent（最近の更新）| categories（カテゴリ一覧）
 //                   | backlinks&p=ページ名（リンク元）| pending（承認待ちの投稿）
+//                   | history&p=ページ名（変更履歴）| revision&id=番号（版の中身と差分。承認待ちなら承認の画面）
+//                   | contributions&user=ID（その人の投稿）| images（承認待ちの画像・運営）| log（運営の記録・運営）
 (function () {
   'use strict';
 
@@ -63,7 +65,7 @@
     var footerInfo = document.getElementById('footer-info');
     if (!info || !info.updated || !footerInfo) return;
     footerInfo.insertBefore(h('li', { id: 'footer-info-lastmod' },
-      'このページの最終更新は ' + Wiki.formatDate(info.updated) + ' です' + (info.author ? '（' + info.author + '）' : '') + '。'),
+      'このページの最終更新は ' + Wiki.formatDate(info.updated) + ' です' + (info.author ? '（' + info.author + (info.verified ? ' ✔' : '') + '）' : '') + '。'),
     footerInfo.firstChild);
   }
 
@@ -101,12 +103,18 @@
   // ---------------------------------------------------------------------------
   // 特別ページ
   // ---------------------------------------------------------------------------
+  // index: true なら、記事の一覧（index.json）を読んでから run(ui, list) を呼ぶ
   var SPECIALS = {
-    all: { title: '全ページ一覧', run: allPages },
+    all: { title: '全ページ一覧', run: allPages, index: true },
     recent: { title: '最近の更新', run: recentChanges },
-    categories: { title: 'カテゴリ一覧', run: categoryList },
-    backlinks: { title: 'リンク元', run: backlinks },
+    categories: { title: 'カテゴリ一覧', run: categoryList, index: true },
+    backlinks: { title: 'リンク元', run: backlinks, index: true },
     pending: { title: '承認待ちの投稿', run: pendingPosts },
+    revision: { title: '版', run: showRevision },
+    review: { title: '版', run: showRevision },
+    contributions: { title: '投稿の記録', run: contributions },
+    images: { title: '承認待ちの画像', run: pendingImages },
+    log: { title: '運営の記録', run: staffLog },
   };
 
   function showSpecial(name) {
@@ -118,6 +126,7 @@
       });
       return;
     }
+    if (name === 'history') { showHistory(Wiki.normalizeTitle(params.get('p') || '')); return; }
     var ui = Wiki.layout({ special: true });
     var sp = SPECIALS[name];
     if (!sp) {
@@ -128,7 +137,7 @@
     }
     ui.heading.textContent = sp.title;
     Wiki.setDocTitle(sp.title);
-    if (name === 'pending') { sp.run(ui); return; }
+    if (!sp.index) { sp.run(ui); return; }
     Wiki.loadIndex().then(function (list) {
       if (!list) {
         ui.body.append(Wiki.messageBox('error', 'ページ一覧を読み込めませんでした。'));
@@ -154,30 +163,50 @@
       h('p', null, h('a', { href: Wiki.editUrl('') }, '新しいページを作る')));
   }
 
-  /** 最近の更新：更新日の新しい順。日付ごとに見出しを付ける */
-  function recentChanges(ui, list) {
-    var sorted = list.filter(function (p) { return p.updated; })
-      .sort(function (a, b) { return new Date(b.updated) - new Date(a.updated); })
-      .slice(0, 50);
-    ui.body.append(h('p', { class: 'results-info' }, '最近更新されたページです（新しい順、最大 50 件）。それぞれの変更の中身は「履歴」から見られます。'));
-    var lastDay = '';
-    var ul = null;
-    sorted.forEach(function (p) {
-      var day = Wiki.formatDate(p.updated, false);
-      if (day !== lastDay) {
-        lastDay = day;
-        ui.body.append(h('h4', { class: 'recent-day' }, day));
-        ul = h('ul', { class: 'recent-list' });
-        ui.body.append(ul);
-      }
-      var time = Wiki.formatDate(p.updated).split(' ')[1] || '';
-      ul.appendChild(h('li', null,
-        h('span', { class: 'recent-time' }, time), ' ',
-        h('a', { href: Wiki.pageUrl(p.title) }, p.title), ' ',
-        h('span', { class: 'recent-meta' }, '（', h('a', { href: Wiki.historyUrl(p.title), target: '_blank', rel: 'noopener noreferrer' }, '履歴'), '）'),
-        p.author ? h('span', { class: 'recent-author' }, ' … ' + p.author) : null));
+  var KIND_LABELS = { create: '新規', delete: '削除', revert: '差し戻し', import: '' };
+
+  /** 版の一覧の 1 行（時刻・ページ・差分・書いた人・要約） */
+  function revisionLine(r, opts) {
+    opts = opts || {};
+    var time = Wiki.formatDate(r.reviewedAt || r.createdAt);
+    return h('li', { class: 'rev-line' },
+      h('span', { class: 'recent-time' }, opts.timeOnly ? (time.split(' ')[1] || time) : time), ' ',
+      opts.showTitle === false ? null : [h('a', { href: Wiki.pageUrl(r.title) }, r.title), ' '],
+      h('span', { class: 'recent-meta' }, '（', h('a', { href: Wiki.revisionUrl(r.id) }, r.status === 'pending' ? '中身を見る' : '差分'), '）'), ' ',
+      KIND_LABELS[r.kind] ? h('span', { class: 'rev-kind rev-kind-' + r.kind }, KIND_LABELS[r.kind]) : null, ' ',
+      opts.showAuthor === false ? null : [h('span', { class: 'recent-author' }, ' … '), Wiki.userLabel(r)],
+      r.summary ? h('span', { class: 'rev-summary' }, '（' + r.summary + '）') : null,
+      opts.showStatus ? statusBadge(r) : null);
+  }
+
+  var STATUS_LABELS = { pending: '承認待ち', approved: '公開', rejected: '差し戻し', withdrawn: '取り下げ' };
+  function statusBadge(r) {
+    return h('span', { class: 'rev-status rev-status-' + r.status, title: r.note ? '運営から：' + r.note : null },
+      STATUS_LABELS[r.status] || r.status, r.status === 'rejected' && r.note ? '：' + r.note : null);
+  }
+
+  /** 最近の更新：公開された変更の新しい順。日付ごとに見出しを付ける */
+  function recentChanges(ui) {
+    var box = h('div', null, h('p', { class: 'results-info' }, '読み込み中…'));
+    ui.body.append(box);
+    Wiki.api('/api/recent').then(function (data) {
+      box.replaceChildren(h('p', { class: 'results-info' }, '最近公開された変更です（新しい順、最大 100 件）。「差分」で、何が変わったかを見られます。'));
+      var lastDay = '';
+      var ul = null;
+      data.revisions.forEach(function (r) {
+        var day = Wiki.formatDate(r.reviewedAt || r.createdAt, false);
+        if (day !== lastDay) {
+          lastDay = day;
+          box.append(h('h4', { class: 'recent-day' }, day));
+          ul = h('ul', { class: 'recent-list' });
+          box.append(ul);
+        }
+        ul.appendChild(revisionLine(r, { timeOnly: true }));
+      });
+      if (!data.revisions.length) box.append(h('p', null, 'まだ更新の記録がありません。'));
+    }, function (e) {
+      box.replaceChildren(Wiki.messageBox('error', e.message));
     });
-    if (!sorted.length) ui.body.append(h('p', null, 'まだ更新の記録がありません。'));
   }
 
   /** カテゴリ一覧：カテゴリごとのページ数と、カテゴリが付いていないページ */
@@ -227,38 +256,256 @@
     if (from.length) ui.body.append(pageList(from));
   }
 
-  /** 承認待ちの投稿：GitHub の公開 API から、まだマージされていないプルリクエストを読む */
+  /** 承認待ちの投稿：運営が承認すると公開される投稿の一覧（中身は書いた本人と運営だけが見られる） */
   function pendingPosts(ui) {
     var box = h('div', { class: 'pending-box' }, h('p', { class: 'results-info' }, '読み込み中…'));
-    ui.body.append(
-      h('p', null, '投稿されて、まだ管理者が承認（マージ）していないものです。承認されると、その記事に反映されます。'),
-      box);
-    fetch('https://api.github.com/repos/' + cfg.repo + '/pulls?state=open&per_page=50', {
-      headers: { Accept: 'application/vnd.github+json' },
-    }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(function (pulls) {
+    ui.body.append(h('p', null, '投稿されて、まだ運営が承認していないものです。承認されると、その記事に反映されます。'), box);
+    Promise.all([Wiki.api('/api/pending'), Wiki.me()]).then(function (r) {
+      var list = r[0].pending;
+      var me = r[1].user;
       box.replaceChildren();
-      if (!pulls.length) {
+      if (me && me.admin) {
+        box.append(h('p', null, '運営の方へ：「中身を見る」から、差分を確かめて承認・差し戻しができます。画像だけの確認は ', h('a', { href: './?special=images' }, '承認待ちの画像'), '、操作の記録は ', h('a', { href: './?special=log' }, '運営の記録'), '。'));
+      }
+      if (!list.length) {
         box.append(h('p', null, 'いま承認待ちの投稿はありません。'));
         return;
       }
-      box.append(h('p', { class: 'results-info' }, pulls.length + ' 件の投稿が承認を待っています。'),
-        h('ul', { class: 'pending-list' }, pulls.map(function (pr) {
+      box.append(h('p', { class: 'results-info' }, list.length + ' 件の投稿が承認を待っています（古い順）。'),
+        h('ul', { class: 'pending-list' }, list.map(function (p) {
+          var canSee = me && (me.admin || me.id === p.userId);
           return h('li', null,
-            h('a', { href: pr.html_url, target: '_blank', rel: 'noopener noreferrer' }, pr.title || '（タイトルなし）'),
-            ' ',
-            h('span', { class: 'recent-meta' },
-              '#' + pr.number + '・' + (pr.user && pr.user.login ? pr.user.login : '') + '・' + Wiki.formatDate(pr.created_at)));
+            h('span', { class: 'recent-time' }, Wiki.formatDate(p.createdAt)), ' ',
+            h('b', null, p.title), ' ',
+            KIND_LABELS[p.kind] ? h('span', { class: 'rev-kind rev-kind-' + p.kind }, KIND_LABELS[p.kind]) : null, ' ',
+            canSee ? h('span', { class: 'recent-meta' }, '（', h('a', { href: Wiki.revisionUrl(p.id) }, me.admin ? '中身を見る・承認する' : '中身を見る'), '）') : null, ' … ',
+            Wiki.userLabel(p),
+            p.summary ? h('span', { class: 'rev-summary' }, '（' + p.summary + '）') : null);
         })));
-    }).catch(function () {
-      box.replaceChildren(Wiki.messageBox('warning', [
-        '一覧を読み込めませんでした（GitHub への問い合わせが多すぎると、しばらく見られないことがあります）。',
-        h('a', { href: Wiki.pullsUrl(), target: '_blank', rel: 'noopener noreferrer' }, 'GitHub で見る'), '。',
-      ]));
+    }, function (e) {
+      box.replaceChildren(Wiki.messageBox('error', e.message));
     });
-    ui.body.append(h('p', null, h('a', { href: Wiki.pullsUrl(), target: '_blank', rel: 'noopener noreferrer' }, 'GitHub のプルリクエストの画面で見る')));
+  }
+
+  /** 変更履歴（記事のタブの「履歴」） */
+  function showHistory(title) {
+    var ui = Wiki.layout({ page: title, exists: true, active: 'history' });
+    ui.heading.textContent = '「' + title + '」の変更履歴';
+    Wiki.setDocTitle('「' + title + '」の変更履歴');
+    var box = h('div', null, h('p', { class: 'results-info' }, '読み込み中…'));
+    ui.body.append(box);
+    Promise.all([Wiki.api('/api/history?title=' + encodeURIComponent(title)), Wiki.me()]).then(function (r) {
+      var data = r[0];
+      var me = r[1].user;
+      box.replaceChildren();
+      if (!data.revisions.length) {
+        box.append(h('p', null, 'このページの履歴はありません。'));
+        return;
+      }
+      box.append(h('p', { class: 'results-info' }, '公開された版の一覧です（新しい順）。「差分」で、ひとつ前の版から何が変わったかを見られます。' +
+        (me && me.admin ? '運営は、差分の画面から前の版に戻せます。' : '')));
+      box.append(h('ul', { class: 'history-list' }, data.revisions.map(function (rev) {
+        var li = revisionLine(rev, { showTitle: false });
+        if (rev.id === data.current) li.appendChild(h('span', { class: 'rev-current' }, '（いまの版）'));
+        return li;
+      })));
+    }, function (e) {
+      box.replaceChildren(Wiki.messageBox('error', e.message));
+    });
+  }
+
+  /** 1 つの版：中身・差分。承認待ちのものは、運営には承認・差し戻しのボタン、書いた本人には取り下げのボタン */
+  function showRevision(ui) {
+    var id = params.get('id');
+    var box = h('div', null, h('p', { class: 'results-info' }, '読み込み中…'));
+    ui.body.append(box);
+    Promise.all([Wiki.api('/api/revision?id=' + encodeURIComponent(id || '')), Wiki.loadIndex(), Wiki.me()]).then(function (r) {
+      var data = r[0];
+      var rev = data.revision;
+      var me = r[2].user;
+      var pending = rev.status === 'pending';
+      var title = pending ? '「' + rev.title + '」への投稿（版 ' + rev.id + '）' : '「' + rev.title + '」の版 ' + rev.id;
+      ui.heading.textContent = title;
+      Wiki.setDocTitle(title);
+      box.replaceChildren();
+
+      var meta = h('table', { class: 'rev-meta' }, h('tbody', null,
+        h('tr', null, h('th', null, 'ページ'), h('td', null, h('a', { href: Wiki.pageUrl(rev.title) }, rev.title), ' ・ ', h('a', { href: Wiki.historyUrl(rev.title) }, '履歴'))),
+        h('tr', null, h('th', null, '書いた人'), h('td', null, Wiki.userLabel(rev))),
+        h('tr', null, h('th', null, pending ? '投稿' : '日時'), h('td', null, Wiki.formatDate(rev.createdAt), rev.reviewedAt && rev.reviewedAt !== rev.createdAt ? '（' + (rev.status === 'approved' ? '公開' : '対応') + '：' + Wiki.formatDate(rev.reviewedAt) + '）' : '')),
+        h('tr', null, h('th', null, '状態'), h('td', null, statusBadge(rev), KIND_LABELS[rev.kind] ? [' ', h('span', { class: 'rev-kind rev-kind-' + rev.kind }, KIND_LABELS[rev.kind])] : null)),
+        rev.summary ? h('tr', null, h('th', null, '要約'), h('td', null, rev.summary)) : null,
+        rev.note && rev.status !== 'rejected' ? h('tr', null, h('th', null, '運営のメモ'), h('td', null, rev.note)) : null));
+      box.append(meta);
+
+      if (pending && data.outdated) {
+        box.append(Wiki.messageBox('warning', 'この投稿を書きはじめたあとに、記事が更新されています。下の差分は「いま公開中の版」との比較なので、承認すると、そのあいだの変更が消えることがあります。'));
+      }
+      if (pending && data.protectedPage) {
+        box.append(Wiki.messageBox('warning', 'このページ（利用規約・ライセンス・画像のルール）は、特に注意して確認してください。'));
+      }
+      var result = h('div', { class: 'review-result', 'aria-live': 'polite' });
+      var actions = h('div', { class: 'review-actions' });
+      if (pending && data.canReview) {
+        var note = h('input', { type: 'text', id: 'review-note', maxlength: 200, placeholder: '差し戻すときは理由を書くと、投稿した人に伝わります（任意）' });
+        var approve = h('button', { type: 'button', id: 'review-approve', class: 'mw-ui-button mw-ui-progressive' }, '承認して公開する');
+        var reject = h('button', { type: 'button', id: 'review-reject', class: 'mw-ui-button mw-ui-destructive' }, '差し戻す');
+        var act = function (action) {
+          approve.disabled = true; reject.disabled = true;
+          Wiki.api('/api/review', { id: rev.id, action: action, note: note.value }).then(function () {
+            result.replaceChildren(Wiki.messageBox('success', action === 'approve'
+              ? ['承認して公開しました。', h('a', { href: Wiki.pageUrl(rev.title) }, '記事を見る'), '・', h('a', { href: './?special=pending' }, '承認待ちの一覧へ')]
+              : ['差し戻しました。', h('a', { href: './?special=pending' }, '承認待ちの一覧へ')]));
+            actions.remove();
+          }, function (e) {
+            approve.disabled = false; reject.disabled = false;
+            result.replaceChildren(Wiki.messageBox('error', e.message));
+          });
+        };
+        approve.addEventListener('click', function () { act('approve'); });
+        reject.addEventListener('click', function () { act('reject'); });
+        actions.append(h('label', { for: 'review-note', class: 'review-note-label' }, 'メモ'), note, approve, reject);
+        if (rev.userId && !rev.admin) actions.append(h('a', { href: Wiki.contributionsUrl(rev.userId), class: 'review-user-link' }, 'この人の投稿の記録・投稿禁止'));
+      } else if (pending && me && me.id === rev.userId) {
+        var withdraw = h('button', { type: 'button', id: 'withdraw', class: 'mw-ui-button' }, 'この投稿を取り下げる');
+        withdraw.addEventListener('click', function () {
+          if (!window.confirm('この投稿を取り下げますか？（取り下げたあとは、承認されません）')) return;
+          Wiki.api('/api/withdraw', { id: rev.id }).then(function () {
+            result.replaceChildren(Wiki.messageBox('success', '取り下げました。'));
+            actions.remove();
+          }, function (e) { result.replaceChildren(Wiki.messageBox('error', e.message)); });
+        });
+        actions.append(h('a', { href: Wiki.editUrl(rev.title), class: 'mw-ui-button' }, '書き直す'), withdraw,
+          h('span', { class: 'step-note' }, '同じページをもう一度投稿すると、この投稿が新しい内容に置き換わります。'));
+      } else if (rev.status === 'approved' && me && me.admin && rev.body != null && rev.id !== data.current) {
+        var revertNote = h('input', { type: 'text', id: 'revert-note', maxlength: 80, placeholder: '戻す理由（任意。履歴に残ります）' });
+        var revertBtn = h('button', { type: 'button', id: 'revert', class: 'mw-ui-button' }, 'この版に戻す');
+        revertBtn.addEventListener('click', function () {
+          if (!window.confirm('「' + rev.title + '」を、この版（' + rev.id + '）の内容に戻しますか？')) return;
+          revertBtn.disabled = true;
+          Wiki.api('/api/revert', { id: rev.id, note: revertNote.value }).then(function () {
+            result.replaceChildren(Wiki.messageBox('success', ['この版の内容に戻しました。', h('a', { href: Wiki.pageUrl(rev.title) }, '記事を見る')]));
+            actions.remove();
+          }, function (e) { revertBtn.disabled = false; result.replaceChildren(Wiki.messageBox('error', e.message)); });
+        });
+        actions.append(revertNote, revertBtn);
+      }
+      if (rev.status === 'approved' && me && me.admin && rev.id === data.current) {
+        var delBtn = h('button', { type: 'button', id: 'delete-page', class: 'mw-ui-button mw-ui-destructive' }, 'このページを削除する');
+        delBtn.addEventListener('click', function () {
+          var why = window.prompt('「' + rev.title + '」を削除します。理由を書いてください（履歴に残ります。あとから前の版に戻せます）', '');
+          if (why === null) return;
+          Wiki.api('/api/delete', { title: rev.title, note: why }).then(function () {
+            result.replaceChildren(Wiki.messageBox('success', 'ページを削除しました。'));
+            actions.remove();
+          }, function (e) { result.replaceChildren(Wiki.messageBox('error', e.message)); });
+        });
+        actions.append(delBtn);
+      }
+      if (actions.children.length) box.append(actions);
+      box.append(result);
+
+      // 差分
+      box.append(h('h2', null, data.compare ? '差分（' + data.compare.label + '・版 ' + data.compare.id + ' → この版）' : (rev.body == null ? '削除' : '差分（新しいページ）')));
+      if (rev.body == null) box.append(h('p', null, 'この版で、ページが削除されました。'));
+      else box.append(Wiki.renderDiff(data.compare ? data.compare.body : '', rev.body));
+
+      // 中身（描画したもの）
+      if (rev.body != null) {
+        var rendered = h('div', { class: 'mw-body-content rev-preview' });
+        box.append(h('h2', null, 'この版の見た目'), rendered);
+        Wiki.renderInto(rendered, rev.body, Wiki.pageSet(r[1]));
+      }
+    }, function (e) {
+      ui.heading.textContent = '版が見つかりません';
+      box.replaceChildren(Wiki.messageBox('error', e.status === 404 ? 'その版はありません（承認待ちの投稿は、書いた本人と運営だけが見られます。ログインしているか確かめてください）。' : e.message));
+    });
+  }
+
+  /** その人の投稿の記録。運営には投稿禁止のボタン */
+  function contributions(ui) {
+    var box = h('div', null, h('p', { class: 'results-info' }, '読み込み中…'));
+    ui.body.append(box);
+    Promise.all([Wiki.api('/api/contributions?user=' + encodeURIComponent(params.get('user') || '')), Wiki.me()]).then(function (r) {
+      var data = r[0];
+      var me = r[1].user;
+      var u = data.user;
+      var self = me && me.id === u.id;
+      ui.heading.textContent = self ? '自分の投稿' : u.name + ' さんの投稿';
+      Wiki.setDocTitle(ui.heading.textContent);
+      box.replaceChildren(h('p', null, Wiki.userLabel({ name: u.name, verified: u.verified, admin: u.admin })));
+      if (self && !u.verified && !u.admin) {
+        box.append(h('p', { class: 'field-hint' }, 'VoiceMC の Discord で認証し、Minecraft のアカウントと連携すると「✔ 認証済み」のバッジが付きます（次にログインしたときに反映されます。くわしくは ',
+          h('a', { href: Wiki.pageUrl('Discordとの連携') }, 'Discordとの連携'), '）。'));
+      }
+      if (u.username) {
+        box.append(h('p', { class: 'staff-info' }, '運営向け：Discord のユーザー名 ', h('code', null, u.username), '・ID ', h('code', null, u.id), '・はじめてのログイン ' + Wiki.formatDate(u.since),
+          u.blocked ? h('b', { class: 'pt-blocked' }, '・投稿禁止中' + (u.blockedReason ? '（' + u.blockedReason + '）' : '')) : null));
+      }
+      if (data.canModerate) {
+        var reason = h('input', { type: 'text', id: 'block-reason', maxlength: 100, placeholder: '理由（本人に見えます）' });
+        var btn = h('button', { type: 'button', id: 'block-user', class: 'mw-ui-button' + (u.blocked ? '' : ' mw-ui-destructive') }, u.blocked ? '投稿禁止を解除する' : '投稿禁止にする');
+        var res = h('div', { 'aria-live': 'polite' });
+        btn.addEventListener('click', function () {
+          if (!u.blocked && !window.confirm(u.name + ' さんを投稿禁止にしますか？（承認待ちの投稿は、すべて差し戻しになります）')) return;
+          Wiki.api('/api/block', { userId: u.id, blocked: !u.blocked, reason: reason.value }).then(function () {
+            res.replaceChildren(Wiki.messageBox('success', u.blocked ? '投稿禁止を解除しました。' : '投稿禁止にしました。'));
+            btn.remove(); reason.remove();
+          }, function (e) { res.replaceChildren(Wiki.messageBox('error', e.message)); });
+        });
+        box.append(h('div', { class: 'review-actions' }, u.blocked ? null : reason, btn), res);
+      }
+      if (!data.revisions.length) {
+        box.append(h('p', null, self ? 'まだ投稿していません。' : '公開された投稿はまだありません。'));
+        return;
+      }
+      var all = self || (me && me.admin);
+      box.append(h('p', { class: 'results-info' }, all ? '投稿の一覧です（新しい順。承認待ち・差し戻しも出ています）。' : '公開された投稿の一覧です（新しい順）。'),
+        h('ul', { class: 'history-list' }, data.revisions.map(function (rev) {
+          return revisionLine(rev, { showAuthor: false, showStatus: all });
+        })));
+    }, function (e) {
+      ui.heading.textContent = '投稿の記録';
+      box.replaceChildren(Wiki.messageBox('error', e.message));
+    });
+  }
+
+  /** 承認待ちの画像（運営）。投稿が承認されると、その投稿で使っている画像も公開される */
+  function pendingImages(ui) {
+    var box = h('div', null, h('p', { class: 'results-info' }, '読み込み中…'));
+    ui.body.append(box);
+    Wiki.api('/api/images').then(function (data) {
+      box.replaceChildren(h('p', null, 'アップロードされて、まだ公開されていない画像です。その画像を使った投稿を承認すると、画像も公開されます。ルールに合わない画像は削除してください（同じ画像は二度と上げられなくなります）。'));
+      if (!data.images.length) { box.append(h('p', null, 'いま承認待ちの画像はありません。')); return; }
+      box.append(h('ul', { class: 'image-review-list' }, data.images.map(function (img) {
+        var li = h('li', null,
+          h('a', { href: '/files/' + img.key, target: '_blank', rel: 'noopener' }, h('img', { src: '/files/' + img.key, alt: img.name || img.key, loading: 'lazy' })),
+          h('div', null, img.name || img.key, ' ・ ', Math.round(img.size / 1024) + 'KB ・ ', Wiki.formatDate(img.created_at), ' ・ ',
+            Wiki.userLabel({ name: img.uploader, id: img.user_id })));
+        var del = h('button', { type: 'button', class: 'mw-ui-button mw-ui-destructive' }, '削除');
+        del.addEventListener('click', function () {
+          if (!window.confirm('この画像を削除しますか？')) return;
+          Wiki.api('/api/images/delete', { key: img.key }).then(function () { li.remove(); }, function (e) { window.alert(e.message); });
+        });
+        li.appendChild(del);
+        return li;
+      })));
+    }, function (e) { box.replaceChildren(Wiki.messageBox('error', e.message)); });
+  }
+
+  var LOG_LABELS = { approve: '承認', reject: '差し戻し', revert: '前の版に戻す', delete: 'ページを削除', block: '投稿禁止', unblock: '投稿禁止を解除' };
+  /** 運営の操作の記録（運営） */
+  function staffLog(ui) {
+    var box = h('div', null, h('p', { class: 'results-info' }, '読み込み中…'));
+    ui.body.append(box);
+    Wiki.api('/api/log').then(function (data) {
+      box.replaceChildren(h('p', { class: 'results-info' }, '運営の操作の記録です（新しい順、最大 200 件）。'));
+      if (!data.log.length) { box.append(h('p', null, 'まだ記録はありません。')); return; }
+      box.append(h('ul', { class: 'history-list' }, data.log.map(function (l) {
+        return h('li', null, h('span', { class: 'recent-time' }, Wiki.formatDate(l.at)), ' ', h('b', null, LOG_LABELS[l.action] || l.action), ' ',
+          l.target || '', l.detail ? '（' + l.detail + '）' : '', ' … ', l.actor || '');
+      })));
+    }, function (e) { box.replaceChildren(Wiki.messageBox('error', e.message)); });
   }
 
   // ---------------------------------------------------------------------------

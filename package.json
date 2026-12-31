@@ -2,12 +2,12 @@
   "name": "vcmc-wiki",
   "version": "1.0.0",
   "private": true,
-  "description": "VoiceMC Wiki（Cloudflare で公開する、だれでも編集を提案できる Wiki）",
+  "description": "VoiceMC Wiki（Cloudflare Workers・D1・R2 で動く、Discord でログインして編集する Wiki）",
   "type": "module",
   "scripts": {
-    "build:index": "node scripts/build-index.mjs",
-    "validate": "node scripts/validate.mjs",
-    "serve": "node scripts/serve.mjs",
+    "dev": "npx --yes wrangler@4.169.0 dev --local --port 8787 --ip 127.0.0.1 --local-upstream localhost:8787",
+    "db:local": "npx --yes wrangler@4.169.0 d1 migrations apply vcmc-wiki --local && node scripts/import-pages.mjs --force > migration/seed.sql && npx --yes wrangler@4.169.0 d1 execute vcmc-wiki --local --file migration/seed.sql",
+    "deploy": "npx --yes wrangler@4.169.0 deploy",
     "vendor": "node scripts/copy-vendor.mjs",
     "test": "node --test test/unit/*.test.mjs",
     "test:e2e": "playwright test"
