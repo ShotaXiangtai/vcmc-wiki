@@ -54,8 +54,104 @@
       Wiki.setDocTitle(title === cfg.mainPage ? '' : title);
       view.sub.append(copySourceButton(page.src));
       Wiki.renderInto(view.body, page.src, pageSet);
+      var info = list && list.filter(function (p) { return p.title === title; })[0];
+      if (title === cfg.mainPage) showFeaturedBox(view.body, list);
+      else if (info && info.featured) showFeaturedStar(view.heading);
+      if (title !== cfg.mainPage) addFeatureTool(title, !!(info && info.featured));
       showLastModified(list, title);
       Wiki.scrollToHash();
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // おすすめ記事（Wikipedia の「今日の一項目」「秀逸な記事」のようなもの）
+  // ---------------------------------------------------------------------------
+
+  /** おすすめ記事の小さい絵（本文の最初の画像） */
+  function featuredThumb(p, cls) {
+    if (!p.image) return null;
+    return h('a', { href: Wiki.pageUrl(p.title), class: cls, tabindex: '-1', 'aria-hidden': 'true' },
+      h('img', { src: p.image, alt: '', loading: 'lazy', decoding: 'async' }));
+  }
+
+  /** メインページの「今日のおすすめ記事」。導入文のあと（目次と最初の見出しの前）に入れる */
+  function showFeaturedBox(body, list) {
+    var items = Wiki.featuredPages(list);
+    var today = Wiki.todaysFeatured(list);
+    var anchor = body.querySelector(':scope > #toc') || body.querySelector(':scope > h2');
+    function place(el) { body.insertBefore(el, anchor || body.firstChild); }
+    if (!today) {
+      // まだ選ばれていないとき、運営にだけ選び方を出す
+      Wiki.me().then(function (me) {
+        if (!me.user || !me.user.admin) return;
+        place(h('div', { class: 'featured-box featured-empty' },
+          h('p', null, 'おすすめ記事がまだありません。記事を開いて、左の「ツール」の「おすすめ記事にする」で選ぶと、ここに 1 日ごとに順番に出ます（運営にだけ見えるお知らせです）。')));
+      });
+      return;
+    }
+    var others = items.filter(function (p) { return p !== today; }).slice(0, 4);
+    place(h('div', { class: 'featured-box', role: 'region', 'aria-labelledby': 'featured-heading' },
+      h('h2', { id: 'featured-heading', class: 'featured-heading' }, '今日のおすすめ記事'),
+      h('div', { class: 'featured-content' },
+        featuredThumb(today, 'featured-thumb'),
+        h('p', { class: 'featured-text' },
+          h('b', null, h('a', { href: Wiki.pageUrl(today.title), class: 'featured-title' }, today.title)),
+          today.excerpt ? ' … ' + today.excerpt : ''),
+        h('p', { class: 'featured-more' },
+          h('a', { href: Wiki.pageUrl(today.title) }, '続きを読む'),
+          others.length ? [' ・ ほかのおすすめ：', others.map(function (p, i) {
+            return [i ? '・' : '', h('a', { href: Wiki.pageUrl(p.title) }, p.title)];
+          })] : '',
+          ' ・ ', h('a', { href: './?special=featured' }, 'おすすめ記事の一覧（' + items.length + '）')))));
+  }
+
+  /** おすすめ記事の印（Wikipedia と同じく、見出しの右上に星） */
+  function showFeaturedStar(heading) {
+    var star = h('div', { class: 'mw-indicators' },
+      h('a', { href: './?special=featured', class: 'featured-star', title: 'この記事はおすすめ記事です', 'aria-label': 'おすすめ記事' }, '★'));
+    heading.parentNode.insertBefore(star, heading);
+  }
+
+  /** 運営だけ：左の「ツール」に「おすすめ記事にする・外す」 */
+  function addFeatureTool(title, featured) {
+    Wiki.me().then(function (me) {
+      if (!me.user || !me.user.admin) return;
+      var ul = document.querySelector('#p-tb ul');
+      if (!ul) return;
+      var btn = h('button', { type: 'button', class: 'link-button', id: 't-feature-button' }, featured ? 'おすすめ記事から外す' : 'おすすめ記事にする');
+      btn.addEventListener('click', function () {
+        btn.disabled = true;
+        Wiki.api('/api/feature', { title: title, featured: !featured }).then(function () { location.reload(); }, function (e) {
+          btn.disabled = false;
+          btn.textContent = 'できませんでした：' + e.message;
+        });
+      });
+      var li = h('li', { id: 't-feature' }, btn);
+      var theme = ul.querySelector('#t-theme');
+      ul.insertBefore(li, theme || null);
+    });
+  }
+
+  /** おすすめ記事の一覧 */
+  function featuredList(ui, list) {
+    var items = Wiki.featuredPages(list);
+    var today = Wiki.todaysFeatured(list);
+    ui.body.append(h('p', { class: 'results-info' },
+      'おすすめ記事は、運営が選んだ読みごたえのある記事です。メインページの「今日のおすすめ記事」に、1 日ごとに順番に出ます（全 ' + items.length + ' 本、選ばれた順）。'));
+    if (!items.length) {
+      ui.body.append(h('p', null, 'まだおすすめ記事はありません。'));
+    } else {
+      ui.body.append(h('ul', { class: 'featured-list' }, items.map(function (p) {
+        return h('li', null,
+          featuredThumb(p, 'featured-list-thumb'),
+          h('div', { class: 'featured-list-body' },
+            h('a', { href: Wiki.pageUrl(p.title), class: 'featured-list-title' }, p.title),
+            p === today ? h('span', { class: 'featured-today' }, '今日のおすすめ') : null,
+            p.excerpt ? h('p', { class: 'featured-list-excerpt' }, p.excerpt) : null));
+      })));
+    }
+    Wiki.me().then(function (me) {
+      if (me.user && me.user.admin) ui.body.append(h('p', { class: 'results-info' }, '運営の方へ：記事を開いて、左の「ツール」の「おすすめ記事にする」「おすすめ記事から外す」で選べます。'));
     });
   }
 
@@ -109,6 +205,7 @@
     recent: { title: '最近の更新', run: recentChanges },
     categories: { title: 'カテゴリ一覧', run: categoryList, index: true },
     backlinks: { title: 'リンク元', run: backlinks, index: true },
+    featured: { title: 'おすすめ記事', run: featuredList, index: true },
     pending: { title: '承認待ちの投稿', run: pendingPosts },
     revision: { title: '版', run: showRevision },
     review: { title: '版', run: showRevision },
@@ -493,7 +590,7 @@
     }, function (e) { box.replaceChildren(Wiki.messageBox('error', e.message)); });
   }
 
-  var LOG_LABELS = { approve: '承認', reject: '差し戻し', revert: '前の版に戻す', delete: 'ページを削除', block: '投稿禁止', unblock: '投稿禁止を解除' };
+  var LOG_LABELS = { approve: '承認', reject: '差し戻し', revert: '前の版に戻す', delete: 'ページを削除', block: '投稿禁止', unblock: '投稿禁止を解除', feature: 'おすすめ記事にする', unfeature: 'おすすめ記事から外す' };
   /** 運営の操作の記録（運営） */
   function staffLog(ui) {
     var box = h('div', null, h('p', { class: 'results-info' }, '読み込み中…'));

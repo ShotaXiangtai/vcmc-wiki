@@ -16,6 +16,20 @@ const FILE_REF = /\/files\/([0-9a-f]{32}\.(?:webp|png|jpg|gif|avif))/g;
 
 const parseList = (s) => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
+/**
+ * 本文の最初の画像（おすすめ記事の小さい絵に使う）。この Wiki の中の画像だけ（img/… と /files/…）。
+ * 外部の画像は Wiki では表示しないので使わない。
+ */
+export function firstImage(body) {
+  const re = /!\[[^\]\n]*\]\(\s*<?([^)\s>]+)/g;
+  for (const m of String(body || '').matchAll(re)) {
+    const src = m[1].replace(/^\.\//, '');
+    if (/^\/?img\/[^?#:]+\.(?:avif|webp|png|jpe?g|gif)$/i.test(src)) return src.replace(/^\//, '');
+    if (/^\/files\/[0-9a-f]{32}\.(?:webp|png|jpg|gif|avif)$/.test(src)) return src;
+  }
+  return null;
+}
+
 /** 本文の形をそろえる（改行は LF、最後に改行を 1 つ） */
 export function normalizeBody(s) {
   const c = String(s == null ? '' : s).replace(/\r\n?/g, '\n');
@@ -109,12 +123,23 @@ async function pagesIndex(request, env) {
   const etag = await etagOf(env);
   if (request.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers: { ETag: etag } });
   const { results } = await env.DB.prepare(
-    'SELECT p.title, p.excerpt, p.updated_at, p.author, p.categories, p.links, u.verified FROM pages p LEFT JOIN users u ON u.id = p.author_id ORDER BY p.title',
+    `SELECT p.title, p.excerpt, p.updated_at, p.author, p.categories, p.links, p.featured_at,
+       CASE WHEN p.featured_at IS NOT NULL THEN p.body END AS featured_body, u.verified
+     FROM pages p LEFT JOIN users u ON u.id = p.author_id ORDER BY p.title`,
   ).all();
-  const list = results.map((r) => ({
-    title: r.title, excerpt: r.excerpt, updated: r.updated_at, author: r.author, verified: !!r.verified,
-    categories: parseList(r.categories), links: parseList(r.links),
-  }));
+  const list = results.map((r) => {
+    const item = {
+      title: r.title, excerpt: r.excerpt, updated: r.updated_at, author: r.author, verified: !!r.verified,
+      categories: parseList(r.categories), links: parseList(r.links),
+    };
+    // おすすめ記事だけ、選ばれた時刻と最初の画像を付ける
+    if (r.featured_at) {
+      item.featured = r.featured_at;
+      const image = firstImage(r.featured_body);
+      if (image) item.image = image;
+    }
+    return item;
+  });
   return new Response(JSON.stringify(list), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache', ETag: etag } });
 }
 
@@ -399,6 +424,25 @@ async function deletePage(request, env, ctx, url) {
   return json({ ok: true });
 }
 
+/** POST /api/feature：おすすめ記事にする・外す（運営） */
+async function feature(request, env, url) {
+  checkWriteRequest(request, url);
+  const admin = await requireAdmin(request, env);
+  const data = await readJson(request);
+  const title = normalizeTitle(data.title);
+  const on = data.featured === true;
+  if (on && title === (env.MAIN_PAGE || 'メインページ')) throw new HttpError(400, 'メインページはおすすめ記事にできません。');
+  const page = await env.DB.prepare('SELECT featured_at FROM pages WHERE title = ?').bind(title).first();
+  if (!page) throw new HttpError(404, 'そのページはありません。');
+  if (!!page.featured_at === on) return json({ ok: true });
+  await env.DB.batch([
+    env.DB.prepare('UPDATE pages SET featured_at = ? WHERE title = ?').bind(on ? nowIso() : null, title),
+    await bumpVersion(env),
+  ]);
+  await writeLog(env, admin.id, on ? 'feature' : 'unfeature', title, null);
+  return json({ ok: true });
+}
+
 /** POST /api/block：投稿の禁止と解除（運営。禁止すると、その人の承認待ちは差し戻す） */
 async function block(request, env, url) {
   checkWriteRequest(request, url);
@@ -446,5 +490,6 @@ export async function handleWikiApi(request, env, ctx, url) {
   if (post && p === '/api/revert') return revert(request, env, ctx, url);
   if (post && p === '/api/delete') return deletePage(request, env, ctx, url);
   if (post && p === '/api/block') return block(request, env, url);
+  if (post && p === '/api/feature') return feature(request, env, url);
   return null;
 }

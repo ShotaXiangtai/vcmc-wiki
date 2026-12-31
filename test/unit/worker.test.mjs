@@ -8,7 +8,7 @@ import {
 import { route } from '../../worker/index.js';
 import { hasBadge, safeReturn, adminIds, isAdmin } from '../../worker/auth.js';
 import { sniffImage } from '../../worker/files.js';
-import { normalizeBody } from '../../worker/wiki.js';
+import { firstImage, normalizeBody } from '../../worker/wiki.js';
 import { checkWriteRequest, cookie, oneLine } from '../../worker/http.js';
 
 describe('content.js（記事の文字・リンク・HTML）', () => {
@@ -198,5 +198,21 @@ describe('画像', () => {
     assert.equal(sniffImage(bytes('<svg xmlns="http://www.w3.org/2000/svg">')), null);
     assert.equal(sniffImage(bytes('<html>')), null);
     assert.equal(sniffImage(new Uint8Array(0)), null);
+  });
+});
+
+describe('firstImage（おすすめ記事の小さい絵）', () => {
+  test('この Wiki の中の画像だけを、最初の 1 つ選ぶ', () => {
+    assert.equal(firstImage('前置き\n![手順](img/guide/login.avif)\n![2](img/guide/submit.avif)'), 'img/guide/login.avif');
+    assert.equal(firstImage('![a](./img/x/y.png)'), 'img/x/y.png');
+    assert.equal(firstImage('![a](/img/x/y.webp)'), 'img/x/y.webp');
+    assert.equal(firstImage('![a](/files/0123456789abcdef0123456789abcdef.webp)'), '/files/0123456789abcdef0123456789abcdef.webp');
+  });
+  test('外部の画像・おかしな URL・画像でないものは使わない', () => {
+    assert.equal(firstImage('![a](https://example.com/a.png) ![b](javascript:alert(1)) ![c](img/a.svg)'), null);
+    assert.equal(firstImage('![a](https://example.com/a.png) ![ok](img/ok.png)'), 'img/ok.png');
+    assert.equal(firstImage('[リンク](img/a.png)'), null);
+    assert.equal(firstImage(''), null);
+    assert.equal(firstImage(null), null);
   });
 });

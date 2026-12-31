@@ -278,6 +278,21 @@
 
   var indexPromise = null;
   /** pages/index.json（[{title, excerpt}]）を読む。読めなければ null */
+  /** おすすめ記事（選ばれた順。同じ時刻ならページ名の順） */
+  Wiki.featuredPages = function (list) {
+    return (list || []).filter(function (p) { return p.featured; }).sort(function (a, b) {
+      return a.featured < b.featured ? -1 : a.featured > b.featured ? 1 : a.title < b.title ? -1 : a.title > b.title ? 1 : 0;
+    });
+  };
+
+  /** 今日のおすすめ記事（日本時間の 1 日ごとに、おすすめ記事を順番に出す。だれが見ても同じ） */
+  Wiki.todaysFeatured = function (list, now) {
+    var items = Wiki.featuredPages(list);
+    if (!items.length) return null;
+    var day = Math.floor(((now == null ? Date.now() : now) + 9 * 3600 * 1000) / 86400000);
+    return items[day % items.length];
+  };
+
   Wiki.loadIndex = function () {
     if (!indexPromise) {
       indexPromise = fetch('pages/index.json', { cache: 'no-cache' })
@@ -888,6 +903,7 @@
         { text: 'メインページ', href: './', id: 'n-mainpage' },
         { text: 'かんたん版（はじめての人へ）', href: Wiki.pageUrl(cfg.easyPage), id: 'n-easy' },
         { text: '最近の更新', href: './?special=recent', id: 'n-recentchanges' },
+        { text: 'おすすめ記事', href: './?special=featured', id: 'n-featured', tip: '運営が選んだ、読みごたえのある記事' },
         { text: '全ページ一覧', href: './?special=all', id: 'n-allpages' },
         { text: 'カテゴリ一覧', href: './?special=categories', id: 'n-categories' },
         { text: 'おまかせ表示', href: './?special=random', id: 'n-randompage', tip: 'ページをランダムに表示' },

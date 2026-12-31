@@ -868,6 +868,76 @@ test.describe('編集', () => {
   });
 });
 
+test.describe('おすすめ記事', () => {
+  /** サーバーに直接頼む（そのページのログインのクッキーで。断られてもブラウザーのエラーには出ない） */
+  const setFeatured = (page, title, featured) => page.request.post('/api/feature', {
+    headers: { Origin: 'http://localhost:8787' }, data: { title, featured },
+  }).then((r) => r.status());
+
+  test('運営が選ぶと、記事に星・メインページに「今日のおすすめ記事」・一覧に出る。外すと消える。ほかの人は選べない', async ({ page, browser }) => {
+    const { errors } = await setup(page);
+    const title = '投稿のしかた';
+
+    // ふつうの人：ボタンは出ず、サーバーにも断られる
+    await login(page, { name: 'みるひと' }, `/?p=${enc(title)}`);
+    await expect(page.locator('#mw-content-text h2').first()).toBeVisible();
+    await expect(page.locator('#pt-user')).toBeVisible();
+    await expect(page.locator('#t-feature')).toHaveCount(0);
+    expect(await setFeatured(page, title, true)).toBe(403);
+
+    const adminContext = await browser.newContext();
+    const admin = await adminContext.newPage();
+    await login(admin, { admin: true }, '/');
+    // 前のテストの残りがあれば外して、おすすめを 0 本にしてから始める
+    const left = await admin.evaluate(() => fetch('/pages/index.json', { cache: 'no-store' }).then((r) => r.json()).then((l) => l.filter((p) => p.featured).map((p) => p.title)));
+    for (const t of left) expect(await setFeatured(admin, t, false)).toBe(200);
+    expect(await setFeatured(admin, 'メインページ', true)).toBe(400);
+    await admin.reload();
+    await expect(admin.locator('.featured-empty')).toContainText('おすすめ記事がまだありません');
+
+    // 記事のツールから選ぶ
+    await admin.goto(`/?p=${enc(title)}`);
+    await expect(admin.locator('.featured-star')).toHaveCount(0);
+    await admin.locator('#t-feature-button', { hasText: 'おすすめ記事にする' }).click();
+    await expect(admin.locator('.featured-star')).toBeVisible();
+    await expect(admin.locator('#t-feature-button')).toHaveText('おすすめ記事から外す');
+
+    // メインページ（だれが見ても同じ）：導入文のあと・目次の前に、絵・題名・要約・続きを読む
+    await page.goto('/');
+    const box = page.locator('.featured-box');
+    await expect(box.locator('.featured-heading')).toHaveText('今日のおすすめ記事');
+    await expect(box.locator('.featured-title')).toHaveText(title);
+    await expect(box.locator('.featured-title')).toHaveAttribute('href', `./?p=${enc(title)}`);
+    await expect(box.locator('.featured-thumb img')).toHaveAttribute('src', /^img\/guide\/.+\.avif$/);
+    await expect.poll(() => box.locator('.featured-thumb img').evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+    await expect(box.locator('.featured-more')).toContainText('おすすめ記事の一覧（1）');
+    expect(await box.evaluate((b) => b.parentElement.id)).toBe('mw-content-text');
+    expect(await box.evaluate((b) => b.nextElementSibling && b.nextElementSibling.id)).toBe('toc');
+    await expect(box).not.toHaveCSS('text-align', 'center');
+    await page.screenshot({ path: `${SHOTS}/featured-main.png` });
+
+    // 一覧・メニュー・運営の記録
+    await page.locator('#n-featured a').click();
+    await expect(page.locator('#firstHeading')).toHaveText('おすすめ記事');
+    await expect(page.locator('.featured-list li')).toHaveCount(1);
+    await expect(page.locator('.featured-list li').first()).toContainText(title);
+    await expect(page.locator('.featured-today')).toHaveText('今日のおすすめ');
+    await admin.goto('/?special=log');
+    await expect(admin.locator('.history-list li').first()).toContainText(`おすすめ記事にする ${title}`);
+
+    // 外す
+    await admin.goto(`/?p=${enc(title)}`);
+    await admin.locator('#t-feature-button', { hasText: 'おすすめ記事から外す' }).click();
+    await expect(admin.locator('#t-feature-button')).toHaveText('おすすめ記事にする');
+    await expect(admin.locator('.featured-star')).toHaveCount(0);
+    await adminContext.close();
+    await page.goto('/');
+    await expect(page.locator('#mw-content-text h2').first()).toBeVisible();
+    await expect(page.locator('.featured-box')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('スマホ', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
