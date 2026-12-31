@@ -1,5 +1,8 @@
 # VoiceMC Wiki
 
+> [!NOTE]
+> **このリポジトリは 2026年12月31日にアーカイブしました。** Wiki の記事は、いまは Wiki の中（Cloudflare D1）にあります。編集は <https://wiki.vcmc.jp/> で Discord でログインして行ってください（プルリクエストは受け付けていません）。
+
 Minecraft サーバー「VoiceMC」のプレイヤー向け攻略・ルール集 Wiki です。見た目は Wikipedia（Vector の旧デザイン）風です。
 
 - 公開先：<https://wiki.vcmc.jp/>
